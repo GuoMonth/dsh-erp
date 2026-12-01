@@ -23,7 +23,7 @@ ERP adds per-call approval for Playwright MCP, Chrome DevTools MCP, Stagehand, a
 
 ## Share pack
 
-The primary share is the zip from `erp_share_export`. On the desktop, Share on a site downloads that same pack. Read the free text before sending it. The plugin does not upload it.
+The primary share is the zip from `erp_share_export`. On the desktop, **Export share pack** on a site card downloads the same pack. Read the free text before sending it. The plugin does not upload it.
 
 ```text
 erp-share-pack.zip
@@ -35,7 +35,7 @@ erp-share-pack.zip
 
 ## Import a pack
 
-Pick a local zip on the desktop, or give `erp_share_import` an absolute path. Import asks for one confirmation. Records are marked `interpreted` and `needs-review`, and they are rebound to the receiver's own scope. The pack's code is not executed. It grants no login or write permission.
+On the desktop, open the destination site and return to Adapt ERP to choose a local zip on its card. You can also give `erp_share_import` an absolute path and confirm when the tool asks. Records are marked `interpreted` and `needs-review`, and they are rebound to the receiver's own scope. The pack's code is not executed. It grants no login or write permission.
 
 Readers accept `schemaVersion` 1. Unknown keys are ignored. An unknown `kind` is skipped with a warning and the remaining records continue. A newer `schemaVersion`, or a `format` that is not recognized, refuses the whole pack and writes nothing. Importing the same content again preserves local corrections.
 

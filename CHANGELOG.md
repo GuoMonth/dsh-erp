@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Show one card per ERP site, with the most recent conversation first. Use DSH controls and sidebar sizing, wrap controls in narrow panels, and keep share-pack feedback on its destination site.
+
 ## 0.1.7
 
 - Give ERP conversations explicit Browser Use sign-in, snapshot, and continue actions. Sign-in and snapshot use the model shown by the DSH picker and follow the host's tool approvals. Show exploration feedback beside the composer and allow the workflow in Web profiles with the optional sidebar Browser disabled.

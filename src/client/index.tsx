@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-commands/remote'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -7,6 +7,7 @@ import type { ISessions, SessionSnapshot } from '@deepseek-ai/dsh-api-session-co
 import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { CommandContribution, CommandUiContract } from '@deepseek-ai/dsh-client-ui-commands/client'
+import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ModelDirectoryResolver } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { ISidebarRight } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { UiWorkspace } from '@deepseek-ai/dsh-client-ui-workspace/client'
@@ -16,7 +17,7 @@ import { normalizeBookmark } from '../product/bookmark.ts'
 import { entryIssue } from '../product/wizard.ts'
 import { SiteFavicon } from './favicon.tsx'
 import { ensureWorkspace, openErpSite, watchWorkspaceSessions } from './open.ts'
-import type { ErpSidebar, LayoutColumns, OpenSite } from './open.ts'
+import type { ErpSidebar, OpenSite } from './open.ts'
 
 export { ensureWorkspace, openErpSite, watchWorkspaceSessions } from './open.ts'
 export { PRODUCT_ENTRY, PRODUCT_PANEL }
@@ -26,7 +27,9 @@ const zh: Record<string, string> = {
   entry: PRODUCT_ENTRY.zh,
   title: PRODUCT_ENTRY.zh,
   firstRun: '粘贴 ERP 网址。显示名可以留空。',
-  returning: '继续上次打开的站点，或从列表里打开另一个。每个站点有自己的工作区文件夹和本地索引。',
+  returning: '选择一个站点，回到它的对话和本地索引。',
+  loading: '正在读取站点…',
+  retry: '重试',
   name: '显示名',
   nameHint: '可留空，默认用主机名',
   url: '网址',
@@ -36,13 +39,9 @@ const zh: Record<string, string> = {
   edit: '编辑',
   open: '打开',
   continue: '继续',
-  continueHint: '恢复该站点的对话。',
   explore: '一键探索',
   newChat: '新对话',
   newChatHint: '新对话使用同一个站点索引，可能需要在工具浏览器重新登录。',
-  explorePaused: '还看不到已登录界面，探索已暂停。登录后在对话里继续这一轮。未完成的范围不会标成完成。',
-  explorePartial: '探索已开始，这一轮还没有走完。已有结果可以读，未完成的范围保持未完成。',
-  exploreRound: '这一轮已经走完。覆盖率只算这一轮。',
   exploreHint: '在工具使用的浏览器里登录 ERP，获取快照，再继续 /探索。',
   signInBrowser: '打开登录浏览器',
   takeSnapshot: '获取快照',
@@ -55,11 +54,10 @@ const zh: Record<string, string> = {
   exploreCommandHint: '读取菜单和结构，深度停在 3。还没登录会暂停。',
   updateCommand: '更新探索',
   updateCommandHint: '再走一轮，覆盖这个站点上一次探索。',
-  share: '分享',
   exportPack: '导出分享包',
   importPack: '导入分享包',
   chooseZip: '选择 .zip 文件',
-  importDrop: '把 .zip 拖到这里，导入当前站点。',
+  importDrop: '将 .zip 拖到这里，或选择文件。',
   importing: '正在导入…',
   addSite: '添加站点',
   imported: '已导入分享包，记录待复核。导入不授予登录或写入权限。',
@@ -73,10 +71,12 @@ const zh: Record<string, string> = {
   remove: '移除',
   firstHint: '粘贴 http 或 https 网址。深链会整理成站点入口。网址里的账号和密码不会保存。',
   editHint: '改显示名不会换成另一个站点。换成另一个 ERP 会另起一份索引，已经绑定的对话不会被挪过去。',
-  saved: '添加站点时会建立它的工作区文件夹。移除只是从列表拿掉，索引还留在这台机器上。',
-  working: '正在打开…',
-  channel: '还连不上桌面里的 ERP 助手。重启 dsh 后再试。',
-  browser: '官方右侧浏览器还不可用。',
+  removeHint: '从列表移除，保留本地索引。',
+  siteUpdated: '站点已更新。',
+  siteRemoved: '已从列表移除站点。本地索引仍保留。',
+  channel: '暂时连不上 ERP 助手。请重试，或检查插件是否已启用。',
+  browser: '站点对话已打开，右栏预览暂时不可用。',
+  workspaceUnavailable: '暂时无法打开站点对话。请重试。',
   password: '密码请在登录浏览器里输入。',
   urlInvalid: '网址需要是 http 或 https。',
   baseRequired: '这个网址不能整理成站点入口。',
@@ -85,13 +85,15 @@ const zh: Record<string, string> = {
   failed: '操作没有完成。请再试一次。',
   commandFailed: '无法确认探索命令的结果，请查看当前会话的命令记录。',
   commandUnavailable: '当前会话无法运行探索命令。',
-  duplicate: '这个网址已经在列表里，已打开那个站点。',
+  duplicate: '这个网址已在列表中。已打开原有站点。',
 }
 const en: Record<string, string> = {
   entry: PRODUCT_ENTRY.en,
   title: PRODUCT_ENTRY.en,
   firstRun: 'Paste the ERP URL. The display name can stay empty.',
-  returning: 'Continue the site you opened last, or open another from the list. Each site keeps its own workspace folder and local index.',
+  returning: 'Choose a site to return to its conversation and local index.',
+  loading: 'Loading sites…',
+  retry: 'Retry',
   name: 'Display name',
   nameHint: 'Optional. Defaults to the hostname',
   url: 'URL',
@@ -101,13 +103,9 @@ const en: Record<string, string> = {
   edit: 'Edit',
   open: 'Open',
   continue: 'Continue',
-  continueHint: 'Restore this site’s conversation.',
   explore: 'Start exploring',
   newChat: 'New chat',
   newChatHint: 'A new chat uses the same site index and may need a fresh sign-in in its browser.',
-  explorePaused: 'The logged-in page is not visible yet, so exploration is paused. Continue this round in the conversation after you sign in. Unfinished scope is not marked complete.',
-  explorePartial: 'Exploration has started, and this round is not finished. Results so far stay readable. Unfinished scope stays unfinished.',
-  exploreRound: 'This round is finished. Coverage counts this round only.',
   exploreHint: 'Sign in in the window used by the browser tools, take a snapshot, then continue with /探索.',
   signInBrowser: 'Open sign-in browser',
   takeSnapshot: 'Take snapshot',
@@ -120,11 +118,10 @@ const en: Record<string, string> = {
   exploreCommandHint: 'Read the menu and structure, stopping at depth 3. It pauses until you are signed in.',
   updateCommand: 'Update explore',
   updateCommandHint: 'Run another round. This round covers the previous explore for this site.',
-  share: 'Share',
   exportPack: 'Export share pack',
   importPack: 'Import share pack',
   chooseZip: 'Choose .zip',
-  importDrop: 'Drop a .zip here to import it into the current site.',
+  importDrop: 'Drop a .zip here or choose a file.',
   importing: 'Importing…',
   addSite: 'Add a site',
   imported: 'Share pack imported. Records need review. Import grants no login or write permission.',
@@ -138,10 +135,12 @@ const en: Record<string, string> = {
   remove: 'Remove',
   firstHint: 'Paste an http or https URL. A deep link becomes the site entry. A username or password in the URL is not saved.',
   editHint: 'Changing the display name keeps this site. A different ERP starts another index. Conversations already bound are not moved.',
-  saved: 'Adding a site creates its workspace folder. Remove only takes it off this list. The index stays on this machine.',
-  working: 'Opening…',
-  channel: 'Adapt ERP is not connected in the desktop yet. Restart dsh and try again.',
-  browser: 'The official browser on the right is not available yet.',
+  removeHint: 'Remove from this list and keep the local index.',
+  siteUpdated: 'Site updated.',
+  siteRemoved: 'Site removed from the list. Its index is still on this machine.',
+  channel: 'Adapt ERP is temporarily unavailable. Try again or check that the plugin is enabled.',
+  browser: 'The site conversation is open. The sidebar preview is temporarily unavailable.',
+  workspaceUnavailable: 'The site conversation could not be opened. Try again.',
   password: 'Enter your password in the sign-in browser.',
   urlInvalid: 'The URL must be http or https.',
   baseRequired: 'This URL cannot be saved as a site entry.',
@@ -167,54 +166,38 @@ interface ClientCtx extends Pick<Context, 'remote'> {
 }
 
 interface ListedSite extends OpenSite { name: string }
-interface ExploreStatus { state: string; pausedUntilLogin: boolean; complete: boolean }
-interface GuideValue { sites: ListedSite[]; lastOpenedId?: string; nativeBrowser?: boolean; explore?: ExploreStatus; pack?: { fileName: string; bytes: string }; imported?: { warnings: string[] } }
+interface GuideValue { sites: ListedSite[]; lastOpenedId?: string; nativeBrowser?: boolean; pack?: { fileName: string; bytes: string }; imported?: { warnings: string[] } }
+type ImportFeedback = { siteId: string }
+  & ({ kind: 'pending'; fileName: string } | { kind: 'success' | 'error'; text: string })
 interface RpcResult { ok: boolean; value?: GuideValue; error?: { message?: string } }
 
 export const inject = ['slots', 'locale', 'remote', 'remote.commands']
 
 const STYLE = `
-.erp-assistant{box-sizing:border-box;height:100%;overflow:auto;padding:28px 32px;color:var(--dsw-alias-label-primary,inherit);font:inherit}
-.erp-assistant h1{margin:0 0 8px;font-size:22px;font-weight:600}
-.erp-assistant h2{margin:0 0 10px;font-size:15px;font-weight:600}
-.erp-assistant .lede,.erp-assistant>.note{margin:0 0 16px;max-width:42rem;color:var(--dsw-alias-label-secondary,inherit)}
-.erp-assistant label{display:grid;gap:4px;font-size:12px}
-.erp-assistant input,.erp-assistant button{font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-separator,rgba(127,127,127,.45));border-radius:8px;padding:8px 10px}
-.erp-assistant button{cursor:pointer}
-.erp-assistant button:disabled{cursor:default;opacity:.55}
-.erp-assistant button.primary{background:var(--dsw-alias-label-primary,#1c1c1c);color:Canvas;border-color:transparent;font-weight:600;white-space:nowrap}
-.erp-assistant button.primary:hover:not(:disabled){opacity:.88}
-.erp-assistant button.link{border:none;background:transparent;padding:2px 0;border-radius:0;color:var(--dsw-alias-label-secondary,inherit)}
-.erp-assistant button.link:hover:not(:disabled){color:var(--dsw-alias-label-primary,inherit);text-decoration:underline}
-.erp-assistant button.link.danger,.erp-assistant button.link.danger:hover:not(:disabled){color:var(--dsw-alias-danger,inherit)}
-.erp-assistant button:focus-visible{outline:2px solid var(--dsw-alias-label-primary,currentColor);outline-offset:2px}
-.erp-assistant .card,.erp-assistant .continue{border:1px solid var(--dsw-alias-separator,rgba(127,127,127,.45));border-radius:10px;padding:14px;background:transparent;min-width:0}
-.erp-assistant .continue{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 0 12px}
-.erp-assistant .workspace{margin:0 0 16px}
-.erp-assistant .card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.erp-assistant .identity{display:flex;gap:10px;align-items:flex-start;min-width:0}
-.erp-assistant .continue .identity{flex:1}
-.erp-assistant .identity .text{min-width:0}
-.erp-assistant .identity strong,.erp-assistant .meta{overflow-wrap:anywhere}
+.erp-assistant{box-sizing:border-box;height:100%;overflow:auto;padding:clamp(12px,3vw,32px);color:var(--dsw-alias-label-primary,inherit);font:inherit}
+.erp-assistant .guide{display:grid;gap:16px;max-width:64rem;margin-inline:auto;min-width:0}
+.erp-assistant h1{margin:0;font-size:22px;font-weight:600}
+.erp-assistant h2{margin:0;font-size:15px;font-weight:600}
+.erp-assistant p{margin:0;overflow-wrap:anywhere}
+.erp-assistant .lede{margin-top:5px;color:var(--dsw-alias-label-secondary,inherit)}
+.erp-assistant label{display:grid;gap:6px;min-width:0;font-size:13px}
+.erp-assistant .card{display:grid;gap:12px;min-width:0;padding:clamp(12px,2vw,16px);border:1px solid var(--dsw-alias-separator,rgba(127,127,127,.4));border-radius:12px}
+.erp-assistant .card-head,.erp-assistant .guide-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+.erp-assistant .identity{display:flex;flex:1 1 12rem;gap:10px;align-items:flex-start;min-width:0;overflow-wrap:anywhere}
+.erp-assistant .identity > div{min-width:0}
 .erp-assistant .mark{width:18px;height:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
 .erp-assistant .mark img{width:18px;height:18px;object-fit:contain;border-radius:4px;display:block}
-.erp-assistant .meta,.erp-assistant .hint{display:block;color:var(--dsw-alias-label-secondary,inherit);font-size:12px;line-height:1.45}
-.erp-assistant .hint{margin:8px 0 0}
-.erp-assistant .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}
-.erp-assistant .drop{position:relative;display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:14px;padding:12px;border:1px dashed var(--dsw-alias-separator,rgba(127,127,127,.45));border-radius:8px}
-.erp-assistant .continue .primary,.erp-assistant .card-head .primary,.erp-assistant .drop .primary{flex:none}
+.erp-assistant .meta{color:var(--dsw-alias-label-secondary,inherit);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.erp-assistant .actions{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.erp-assistant .drop{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;padding:12px;border:1px dashed var(--dsw-alias-separator,rgba(127,127,127,.45));border-radius:8px}
 .erp-assistant .drop.over{border-color:var(--dsw-alias-label-primary,inherit)}
-.erp-assistant .drop-copy{display:grid;gap:4px;min-width:0}
+.erp-assistant .drop-copy{display:grid;gap:4px;flex:1 1 14rem;min-width:0}
 .erp-assistant input.file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;opacity:0;pointer-events:none}
-.erp-assistant .sites{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
-.erp-assistant .sites>li{display:block}
-.erp-assistant .add-card{border-style:dashed}
-.erp-assistant .add-card.open{grid-column:1/-1}
-.erp-assistant .add-hit{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;min-height:96px;border:none;background:transparent;padding:0;text-align:left;border-radius:0}
-.erp-assistant .add-hit strong{font-size:15px}
-.erp-assistant .add-card form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;margin:0 0 8px}
-.erp-assistant .form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.erp-assistant>.error{margin:0 0 12px}
+.erp-assistant .sites{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.erp-assistant .sites > .card{box-sizing:border-box;flex:1 1 19rem}
+.erp-assistant .sites > .current{flex-basis:100%}
+.erp-assistant .add-card form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:12px;align-items:end}
+.erp-assistant .form-actions{grid-column:1/-1}
 .erp-assistant .error{color:var(--dsw-alias-danger,inherit)}
 .erp-browser-dock{display:grid;gap:6px;padding:4px 0;color:var(--dsw-alias-label-secondary,inherit);font-size:13px;line-height:1.45}
 .erp-browser-dock p{margin:0}
@@ -242,7 +225,7 @@ function message(t: (key: string) => string, error: unknown): string {
   const text = error instanceof Error ? error.message : ''
   const code = text.split(':')[0] ?? ''
   if (code === 'ERP_CHANNEL_UNAVAILABLE') return t('channel')
-  if (code === 'ERP_BROWSER_UNAVAILABLE') return t('browser')
+  if (code === 'ERP_WORKSPACE_UNAVAILABLE') return t('workspaceUnavailable')
   if (code === 'ERP_EXPLORE_COMMAND_FAILED') return t('commandFailed')
   if (code === 'ERP_EXPLORE_COMMAND_UNAVAILABLE') return t('commandUnavailable')
   if (code === 'ERP_PASSWORD_REJECTED' || code === 'credentials') return t('password')
@@ -250,7 +233,7 @@ function message(t: (key: string) => string, error: unknown): string {
   if (code === 'INVALID_ENTRY_URL' || code === 'INVALID_SITE_URL' || code === 'ERP_URL_REQUIRED' || code === 'url' || code === 'query' || code === 'empty') return t('urlInvalid')
   if (code === 'ERP_BASE_URL_REQUIRED' || code === 'ERP_BASE_URL_MUST_END_IN_SLASH' || code === 'ERP_ENTRY_OUTSIDE_BASE_URL' || code === 'slash') return t('baseRequired')
   if (code === 'ERP_UNKNOWN_SITE' || code === 'ERP_SITE_REJECTED') return t('unknownSite')
-  if (code === 'ERP_SESSION_ID' || code === 'ERP_SESSION_BOUND' || code === 'ERP_NAVIGATION_SUPERSEDED') return t('session')
+  if (code === 'ERP_SESSION_ID' || code === 'ERP_SESSION_BOUND') return t('session')
   return t('failed')
 }
 
@@ -277,12 +260,6 @@ function ErpIcon({ size = 16 }: { size?: number; active?: boolean }) {
     <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
     <path d="M2.2 6.2h11.6M6.2 6.2V13.8" fill="none" stroke="currentColor" strokeWidth="1.3" />
   </svg>
-}
-
-function exploreNote(t: (key: string) => string, explore: ExploreStatus): string {
-  if (explore.pausedUntilLogin) return t('explorePaused')
-  if (!explore.complete) return t('explorePartial')
-  return t('exploreRound')
 }
 
 function downloadPack(fileName: string, bytes: string): void {
@@ -322,8 +299,7 @@ interface FileDrop {
   dataTransfer?: { files?: ArrayLike<File>; dropEffect?: string }
 }
 
-let parkedGuideError = ''
-interface SessionFeedback { nativeBrowser?: boolean; note?: string }
+interface SessionFeedback { nativeBrowser?: boolean; note?: string; previewUnavailable?: boolean }
 const feedback = new Map<string, SessionFeedback>()
 const feedbackListeners = new Set<() => void>()
 
@@ -353,7 +329,7 @@ function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnap
   const { sessionId } = session
   const state = useSyncExternalStore(subscribeFeedback, () => feedback.get(sessionId))
   const [pending, setPending] = useState(false)
-  if (!state?.nativeBrowser && !state?.note) return null
+  if (!state?.nativeBrowser && !state?.note && !state?.previewUnavailable) return null
 
   async function browserPrompt(key: 'signInPrompt' | 'snapshotPrompt') {
     const sessions = readService(ctx, 'sessions') as ISessions | undefined
@@ -389,7 +365,8 @@ function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnap
   }
   const busy = pending || session.running || session.awaitingFirstTurn
   return <div className="erp-browser-dock">
-    <p role="status">{state.note || (state.nativeBrowser ? t('exploreHint') : '')}</p>
+    {state.previewUnavailable ? <p role="status">{t('browser')}</p> : null}
+    {state.note || state.nativeBrowser ? <p role="status">{state.note || t('exploreHint')}</p> : null}
     {state.nativeBrowser ? <div className="erp-browser-actions">
       <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('signInPrompt') }}>{t('signInBrowser')}</Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('snapshotPrompt') }}>{t('takeSnapshot')}</Button>
@@ -429,32 +406,19 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
   const [editing, setEditing] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  useEffect(() => {
-    if (!parkedGuideError) return
-    setError(parkedGuideError)
-    parkedGuideError = ''
-  }, [])
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
   const [dragOver, setDragOver] = useState(false)
-  const [importFile, setImportFile] = useState('')
-  const [importNote, setImportNote] = useState('')
-  const [importBad, setImportBad] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [importFeedback, setImportFeedback] = useState<ImportFeedback>()
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [nativeBrowser, setNativeBrowser] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const dragDepth = useRef(0)
-  const addRef = useRef<HTMLLIElement | null>(null)
+  const urlRef = useRef<HTMLInputElement | null>(null)
   function applyGuide(value: GuideValue) {
     setSites(value.sites)
     setLastOpenedId(value.lastOpenedId ?? '')
     if (value.nativeBrowser !== undefined) setNativeBrowser(value.nativeBrowser)
-    if (value.explore) setStatus(exploreNote(t, value.explore))
-    if (value.imported) {
-      const warnings = packWarnings(t, value.imported.warnings)
-      setImportNote(warnings ? `${t('imported')} ${warnings}` : t('imported'))
-      setImportBad(false)
-    }
     if (value.pack) downloadPack(value.pack.fileName, value.pack.bytes)
   }
   function clearForm() {
@@ -467,33 +431,47 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
     return readService(ctx, 'workspaces') as IWorkspaces | undefined
   }
   useEffect(() => {
+    if (loadState !== 'loading') return
     let alive = true
-    guideOf(ctx, { op: 'list' }).then(value => { if (alive) { applyGuide(value); setReady(true) } }, (cause: unknown) => { if (alive) { setError(message(t, cause)); setReady(true) } })
+    guideOf(ctx, { op: 'list' }).then(value => {
+      if (!alive) return
+      applyGuide(value)
+      setLoadState('ready')
+    }, (cause: unknown) => {
+      if (!alive) return
+      setError(message(t, cause))
+      setLoadState('error')
+    })
     return () => { alive = false }
-  }, [ctx, t])
+  }, [ctx, t, loadState])
+  useEffect(() => {
+    if (adding || editing) urlRef.current?.focus()
+  }, [adding, editing])
+  function clearMessages() {
+    setError('')
+    setStatus('')
+  }
   async function submit(event: { preventDefault(): void }) {
     event.preventDefault()
+    if (busy) return
+    clearMessages()
     const issue = entryIssue(url)
     if (issue) { setError(message(t, new Error(issue))); return }
     const bookmark = normalizeBookmark(url)
-    setBusy(true)
-    setError('')
     if (!editing) {
       const existing = sites.find(site => {
         try { return normalizeBookmark(site.entryUrl).entryUrl === bookmark.entryUrl }
         catch { return false }
       })
       if (existing) {
-        const text = t('duplicate')
-        setStatus(text)
+        const sessionId = await open(existing)
+        if (!sessionId) return
         clearForm()
-        try {
-          const sessionId = await open(existing)
-          if (sessionId) updateFeedback(sessionId, { note: text })
-        } finally { setBusy(false) }
+        updateFeedback(sessionId, { note: t('duplicate') })
         return
       }
     }
+    setBusy(true)
     const fields = { url: bookmark.entryUrl, ...(name.trim() ? { name: name.trim() } : editing ? { name: '' } : {}) }
     try {
       const value = await guideOf(ctx, editing ? { op: 'update', id: editing, ...fields } : { op: 'add', ...fields })
@@ -506,28 +484,33 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
       } else {
         const saved = value.sites.find(site => site.id === edited)
         if (saved) await ensureWorkspace(workspaces(), saved.workspaceDir, saved.name)
+        setStatus(t('siteUpdated'))
       }
     } catch (cause) { setError(message(t, cause)) }
     finally { setBusy(false) }
   }
   async function open(site: ListedSite, fresh = false, follow?: { prefill?: string; explore?: true }): Promise<SessionId | undefined> {
     setBusy(true)
-    setError('')
+    clearMessages()
     try {
-      const layout = readService(ctx, 'layout') as LayoutColumns | undefined
+      const layout = readService(ctx, 'layout') as ILayout | undefined
       const sessions = readService(ctx, 'sessions') as ISessions | undefined
       const uiWorkspace = readService(ctx, 'uiWorkspace') as UiWorkspace | undefined
       const sidebar = readService(ctx, 'sidebarRight') as ErpSidebar | undefined
       const conversation = readService(ctx, 'conversation') as IConversation | undefined
       const hostWorkspaces = workspaces()
-      if (!layout || !sessions || !uiWorkspace || !sidebar) throw new Error('ERP_BROWSER_UNAVAILABLE')
+      if (!layout || !sessions || !uiWorkspace || !sidebar) throw new Error('ERP_WORKSPACE_UNAVAILABLE')
       const tabs = readService(ctx, 'sidebarRightTabs') as Context['sidebarRightTabs'] | undefined
+      let previewUnavailable = false
       const sessionId = await openErpSite({
         layout, sessions, uiWorkspace, sidebar, ...(conversation ? { conversation } : {}), ...(hostWorkspaces ? { workspaces: hostWorkspaces } : {}),
         bind: async (siteId, sessionId) => { await guideOf(ctx, { op: 'bind', siteId, sessionId }) },
+        previewUnavailable: () => { previewUnavailable = true },
       }, site, { fresh, preview: !tabs || tabs.get('browser') !== undefined,
         ...(follow?.prefill ? { prefill: follow.prefill } : {}) })
-      if (nativeBrowser) updateFeedback(sessionId, { nativeBrowser: true })
+      if (nativeBrowser || previewUnavailable || feedback.has(sessionId)) {
+        updateFeedback(sessionId, { nativeBrowser, previewUnavailable })
+      }
       applyGuide(await guideOf(ctx, { op: 'opened', id: site.id }))
       if (follow?.explore && sidebar.mounted.getSnapshot() === sessionId) {
         try { await executeExplore(ctx, sessionId, '/explore') }
@@ -535,59 +518,55 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
       }
       return sessionId
     } catch (cause) {
-      parkedGuideError = message(t, cause)
-      setError(parkedGuideError)
+      if (!(cause instanceof Error && cause.message === 'ERP_NAVIGATION_SUPERSEDED')) setError(message(t, cause))
       return undefined
     }
     finally { setBusy(false) }
   }
   async function remove(id: string) {
-    setError('')
+    setBusy(true)
+    clearMessages()
     try {
       applyGuide(await guideOf(ctx, { op: 'remove', id }))
       if (editing === id) clearForm()
+      if (importFeedback?.siteId === id) setImportFeedback(undefined)
+      setStatus(t('siteRemoved'))
     } catch (cause) { setError(message(t, cause)) }
+    finally { setBusy(false) }
   }
   function edit(site: ListedSite) {
+    clearMessages()
     setEditing(site.id)
     setName(site.name)
     setUrl(site.entryUrl)
-    setError('')
     setAdding(false)
-    queueMicrotask(() => addRef.current?.scrollIntoView({ block: 'nearest' }))
-  }
-  async function explore(site: ListedSite) {
-    await open(site, false, { explore: true })
   }
   async function share(site: ListedSite) {
     setBusy(true)
-    setError('')
+    clearMessages()
     try { applyGuide(await guideOf(ctx, { op: 'export-pack', id: site.id })) }
     catch (cause) { setError(message(t, cause)) }
     finally { setBusy(false) }
   }
   async function importPack(site: ListedSite, file: File) {
     setBusy(true)
-    setError('')
-    setImportFile(file.name)
-    setImportNote('')
-    setImportBad(false)
+    clearMessages()
+    setImportFeedback({ siteId: site.id, fileName: file.name, kind: 'pending' })
     try {
       const bytes = await encodeFile(file)
-      applyGuide(await guideOf(ctx, { op: 'import-pack', id: site.id, bytes }))
+      const value = await guideOf(ctx, { op: 'import-pack', id: site.id, bytes })
+      applyGuide(value)
+      const warnings = packWarnings(t, value.imported?.warnings ?? [])
+      const text = warnings ? `${t('imported')} ${warnings}` : t('imported')
+      setImportFeedback({ siteId: site.id, kind: 'success', text })
     } catch (cause) {
-      setImportNote(message(t, cause))
-      setImportBad(true)
+      setImportFeedback({ siteId: site.id, kind: 'error', text: message(t, cause) })
     } finally { setBusy(false) }
   }
-  function rejectPack() {
-    setImportFile('')
-    setImportNote(t('packInvalid'))
-    setImportBad(true)
-  }
-  const firstRun = sites.length === 0
+  const firstRun = loadState === 'ready' && sites.length === 0
   const current = resumeTarget(sites, lastOpenedId)
-  const formOpen = (ready && firstRun) || adding || editing !== ''
+  const orderedSites = current ? [current, ...sites.filter(site => site.id !== current.id)] : sites
+  const formOpen = firstRun || adding || editing !== ''
   function enterDrag(event: FileDrop) {
     event.preventDefault()
     if (busy) return
@@ -602,106 +581,112 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
   }
   function allowDrag(event: FileDrop) {
     event.preventDefault()
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+    if (event.dataTransfer) event.dataTransfer.dropEffect = busy ? 'none' : 'copy'
   }
   function acceptDrop(event: FileDrop) {
     event.preventDefault()
     dragDepth.current = 0
     setDragOver(false)
-    if (busy || !current?.sessionId) return
-    const file = zipFrom(event.dataTransfer?.files)
-    if (!file) { rejectPack(); return }
+    pickPack(zipFrom(event.dataTransfer?.files), true)
+  }
+  function pickPack(file: File | undefined, dropped = false) {
+    if (busy || !current?.sessionId || (!file && !dropped)) return
+    if (!file || !isZip(file)) {
+      setImportFeedback({ siteId: current.id, kind: 'error', text: t('packInvalid') })
+      return
+    }
     void importPack(current, file)
   }
-  function pickPack(file: File | undefined) {
-    if (!file || !current?.sessionId) return
-    if (!isZip(file)) { rejectPack(); return }
-    void importPack(current, file)
-  }
-  return <section className="erp-assistant" data-dsh-plugin="@guosheng_047/dsh-erp" data-erp-assistant={firstRun ? 'first-run' : 'returning'}>
-    <h1>{t('title')}</h1>
-    <p className="lede">{firstRun ? t('firstRun') : t('returning')}</p>
-    {current && !firstRun ? <div className="card continue">
-      <span className="identity">
-        <SiteFavicon entryUrl={current.entryUrl} fallback={<ErpIcon size={18} />} />
-        <span className="text"><strong>{current.name}</strong><span className="meta">{current.entryUrl}</span><span className="meta">{t('continueHint')}</span></span>
-      </span>
-      <button type="button" className="primary" disabled={busy} onClick={() => { void open(current) }}>{busy ? t('working') : t('continue')}</button>
-    </div> : null}
-    {current?.sessionId ? <article className="card workspace">
-      <div className="card-head">
-        <span className="identity">
-          <SiteFavicon entryUrl={current.entryUrl} fallback={<ErpIcon size={18} />} />
-          <span className="text"><strong>{current.name}</strong><span className="meta">{current.entryUrl}</span></span>
-        </span>
-      </div>
-      <p className="hint">{t('newChatHint')}</p>
-      <div className="links">
-        <button type="button" className="link" title={t('newChatHint')} disabled={busy} onClick={() => { void open(current, true) }}>{t('newChat')}</button>
-        <button type="button" className="link" disabled={busy} onClick={() => { void explore(current) }}>{t('explore')}</button>
-        <button type="button" className="link" disabled={busy} onClick={() => { void share(current) }}>{t('exportPack')}</button>
-      </div>
-      <div className={dragOver ? 'drop over' : 'drop'} onDragEnter={enterDrag} onDragOver={allowDrag} onDragLeave={leaveDrag} onDrop={acceptDrop}>
-        <div className="drop-copy">
-          <strong>{t('importPack')}</strong>
-          <span className="meta">{t('importDrop')}</span>
-          {importFile ? <span className="meta">{busy ? `${t('importing')} ${importFile}` : importFile}</span> : null}
-          {importNote ? <span className={importBad ? 'error' : 'meta'}>{importNote}</span> : null}
+  const importForCurrent = current?.id === importFeedback?.siteId ? importFeedback : undefined
+  const page = loadState !== 'ready' ? loadState : firstRun ? 'first-run' : 'returning'
+  return <section className="erp-assistant" data-dsh-plugin="@guosheng_047/dsh-erp" data-erp-assistant={page}>
+    <div className="guide">
+      <header className="guide-head">
+        <div>
+          <h1>{t('title')}</h1>
+          {loadState === 'ready' ? <p className="lede">{firstRun ? t('firstRun') : t('returning')}</p> : null}
         </div>
-        <button type="button" className="primary" disabled={busy} onClick={() => { fileRef.current?.click() }}>{t('chooseZip')}</button>
-        <input
-          ref={fileRef}
-          className="file-input"
-          type="file"
-          accept=".zip,application/zip"
-          tabIndex={-1}
-          aria-hidden="true"
-          disabled={busy}
-          onChange={event => {
-            const input = event.currentTarget
-            const file = input.files?.[0]
-            input.value = ''
-            pickPack(file)
-          }}
-        />
-      </div>
-    </article> : null}
-    {error ? <p className="error">{error}</p> : null}
-    {status ? <p className="note">{status}</p> : null}
-    <ul className="sites">
-      {sites.map(site => <li className="card" key={site.id}>
-        <div className="card-head">
-          <span className="identity">
-            <SiteFavicon entryUrl={site.entryUrl} fallback={<ErpIcon size={18} />} />
-            <span className="text"><strong>{site.name}</strong><span className="meta">{site.entryUrl}</span></span>
-          </span>
-          <button type="button" className="primary" disabled={busy} onClick={() => { void open(site) }}>{busy ? t('working') : t('open')}</button>
-        </div>
-        <div className="links">
-          <button type="button" className="link" disabled={busy} onClick={() => { void share(site) }}>{t('share')}</button>
-          <button type="button" className="link" onClick={() => { edit(site) }}>{t('edit')}</button>
-          <button type="button" className="link danger" onClick={() => { void remove(site.id) }}>{t('remove')}</button>
-        </div>
-      </li>)}
-      <li className={formOpen ? 'card add-card open' : 'card add-card'} ref={addRef}>
-        {formOpen ? <>
-          <h2>{editing ? t('edit') : t('addSite')}</h2>
-          <form onSubmit={event => { void submit(event) }} autoComplete="off">
-            <label>{t('url')}<input value={url} onChange={event => setUrl(event.target.value)} type="url" inputMode="url" required autoComplete="off" /></label>
-            <label>{t('name')}<input value={name} onChange={event => setName(event.target.value)} autoComplete="off" placeholder={t('nameHint')} /></label>
-            <div className="form-actions">
-              <button type="submit" className="primary" disabled={busy || !url.trim()}>{editing ? t('save') : t('add')}</button>
-              {editing || (adding && !firstRun) ? <button type="button" onClick={clearForm}>{t('cancel')}</button> : null}
+        {loadState === 'ready' && !formOpen ? <Button type="button" variant="outline" className="add-hit" disabled={busy} onClick={() => {
+          clearMessages()
+          setAdding(true)
+        }}>{t('addSite')}</Button> : null}
+      </header>
+      {loadState === 'loading' ? <p className="meta" role="status">{t('loading')}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
+      {loadState === 'error' ? <div>
+        <Button type="button" variant="outline" onClick={() => {
+          clearMessages()
+          setLoadState('loading')
+        }}>{t('retry')}</Button>
+      </div> : null}
+      {status ? <p className="meta" role="status">{status}</p> : null}
+      {formOpen ? <div className="card add-card">
+        <h2>{editing ? t('edit') : t('addSite')}</h2>
+        <form onSubmit={event => { void submit(event) }} autoComplete="off">
+          <label>{t('url')}<Input ref={urlRef} value={url} onChange={event => setUrl(event.target.value)} type="url" inputMode="url" required autoComplete="off" disabled={busy} /></label>
+          <label>{t('name')}<Input value={name} onChange={event => setName(event.target.value)} autoComplete="off" placeholder={t('nameHint')} disabled={busy} /></label>
+          <div className="actions form-actions">
+            <Button type="submit" variant="primary" disabled={busy || !url.trim()}>{editing ? t('save') : t('add')}</Button>
+            {!firstRun ? <Button type="button" disabled={busy} onClick={() => {
+              clearForm()
+              clearMessages()
+            }}>{t('cancel')}</Button> : null}
+          </div>
+        </form>
+        <p className="meta">{editing ? t('editHint') : t('firstHint')}</p>
+      </div> : null}
+      {orderedSites.length ? <ul className="sites">
+        {orderedSites.map(site => {
+          const recent = site.id === current?.id
+          const canContinue = recent && Boolean(site.sessionId)
+          return <li className={canContinue ? 'card current' : 'card'} key={site.id}>
+            <div className="card-head">
+              <div className="identity">
+                <SiteFavicon entryUrl={site.entryUrl} fallback={<ErpIcon size={18} />} />
+                <div><h2>{site.name}</h2><p className="meta">{site.entryUrl}</p></div>
+              </div>
+              <Button type="button" variant={canContinue ? 'primary' : 'outline'} disabled={busy} onClick={() => { void open(site) }}>
+                {canContinue ? t('continue') : t('open')}
+              </Button>
             </div>
-          </form>
-          <p className="meta">{editing ? t('editHint') : t('saved')}</p>
-          {firstRun && !editing ? <p className="meta">{t('firstHint')}</p> : null}
-        </> : <button type="button" className="add-hit" onClick={() => { setAdding(true) }}>
-          <strong>{t('addSite')}</strong>
-          <span className="meta">{t('saved')}</span>
-        </button>}
-      </li>
-    </ul>
+            <div className="actions">
+              {canContinue ? <>
+                <Button size="sm" type="button" title={t('newChatHint')} disabled={busy} onClick={() => { void open(site, true) }}>{t('newChat')}</Button>
+                <Button size="sm" type="button" disabled={busy} onClick={() => { void open(site, false, { explore: true }) }}>{t('explore')}</Button>
+              </> : null}
+              <Button size="sm" type="button" disabled={busy} onClick={() => { void share(site) }}>{t('exportPack')}</Button>
+              <Button size="sm" type="button" disabled={busy} onClick={() => { edit(site) }}>{t('edit')}</Button>
+              <Button size="sm" type="button" title={t('removeHint')} disabled={busy} onClick={() => { void remove(site.id) }}>{t('remove')}</Button>
+            </div>
+            {canContinue ? <div className={dragOver ? 'drop over' : 'drop'} onDragEnter={enterDrag} onDragOver={allowDrag} onDragLeave={leaveDrag} onDrop={acceptDrop}>
+              <div className="drop-copy">
+                <strong>{t('importPack')}</strong>
+                <p className="meta">{t('importDrop')}</p>
+                {importForCurrent?.kind === 'pending' ? <p className="meta" role="status">{t('importing')} {importForCurrent.fileName}</p> : null}
+                {importForCurrent?.kind === 'success' ? <p className="meta" role="status">{importForCurrent.text}</p> : null}
+                {importForCurrent?.kind === 'error' ? <p className="error" role="alert">{importForCurrent.text}</p> : null}
+              </div>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => { fileRef.current?.click() }}>{t('chooseZip')}</Button>
+              <input
+                ref={fileRef}
+                className="file-input"
+                type="file"
+                accept=".zip,application/zip"
+                tabIndex={-1}
+                aria-hidden="true"
+                disabled={busy}
+                onChange={event => {
+                  const input = event.currentTarget
+                  const file = input.files?.[0]
+                  input.value = ''
+                  pickPack(file)
+                }}
+              />
+            </div> : null}
+          </li>
+        })}
+      </ul> : null}
+    </div>
   </section>
 }
 
@@ -711,10 +696,9 @@ export function apply(ctx: ClientCtx): void {
   ctx.effect(() => {
     const sessions = readService(ctx, 'sessions') as ISessions | undefined
     const sidebar = readService(ctx, 'sidebarRight') as ISidebarRight | undefined
-    const layout = readService(ctx, 'layout') as LayoutColumns | undefined
-    if (!sessions?.list || !sidebar?.openTab || !layout) return
+    if (!sessions?.list || !sidebar?.openTab) return
     return watchWorkspaceSessions({
-      sessions, sidebar, layout,
+      sessions, sidebar,
       sites: async () => {
         try { return (await guideOf(ctx, { op: 'list' })).sites }
         catch { return undefined }

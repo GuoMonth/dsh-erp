@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -102,13 +102,16 @@ async function openGuide(page) {
 
 async function addSite(page, url, name) {
   await openGuide(page)
-  const add = page.locator('section.erp-assistant button.add-hit')
-  if (await add.count() && await add.first().isVisible().catch(() => false)) await add.first().click()
-  await page.locator('section.erp-assistant input[type="url"]').fill(url)
-  const nameBox = page.locator('section.erp-assistant form input').nth(1)
+  const guide = page.locator('section.erp-assistant')
+  const add = guide.locator('button.add-hit')
+  const urlBox = guide.locator('input[type="url"]')
+  await add.or(urlBox).waitFor()
+  if (await add.isVisible()) await add.click()
+  await urlBox.fill(url)
+  const nameBox = guide.locator('form input').nth(1)
   if (name) await nameBox.fill(name)
   else await nameBox.fill('')
-  await page.locator('section.erp-assistant button[type="submit"]').click()
+  await guide.locator('button[type="submit"]').click()
 }
 
 async function composerText(page) {
@@ -199,12 +202,21 @@ test.for([
     const text = await page.locator('body').innerText().catch(() => '')
     throw new Error(`${message}\nmodel-less page:\n${text.slice(0, 1800)}\npageerrors: ${pageErrors.slice(0, 4).join(' | ')}`)
   }
+  const guide = page.locator('section.erp-assistant')
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     await page.getByText(/Adapt ERP|ERP 助手/).first().waitFor({ timeout: 30_000 })
     await dismiss(page)
     const suite = `${fixture.origin}/suite/`
     const office = `${fixture.origin}/office/`
+    if (!preview) {
+      const endpoint = '**/api/erp-assistant'
+      await page.route(endpoint, route => route.abort(), { times: 1 })
+      await openGuide(page)
+      await guide.getByRole('alert').waitFor()
+      assert.equal(await guide.locator('form').count(), 0)
+      await guide.getByRole('button', { name: /^(Retry|重试)$/ }).click()
+    }
     await addSite(page, suite, 'Suite Local')
     await page.getByText('Suite Local').first().waitFor({ timeout: 20_000 })
     const dock = page.locator('.erp-browser-dock')
@@ -238,7 +250,8 @@ test.for([
     assert.equal(afterExplore.length, tabCount, profile)
 
     await openGuide(page)
-    await page.locator('section.erp-assistant li.card').getByRole('button', { name: /^(Open|打开)$/ }).first().click()
+    await page.locator('section.erp-assistant').getByRole('button', { name: /^(Continue|继续)$/ }).click()
+    await expect.poll(() => composerText(page)).toBe(draft)
     const afterOpen = await waitTabs(page, '127.0.0.1', tabCount)
     assert.equal(afterOpen.length, tabCount, profile)
     await shot(page, 'web-tabs.png')
@@ -252,13 +265,47 @@ test.for([
     catch { await fail('duplicate entry URL did not show the note on the opened site') }
     await page.getByText('Office Local').first().waitFor({ timeout: 10_000 })
     await openGuide(page)
-    const cards = page.locator('section.erp-assistant ul.sites > li.card strong')
+    const cards = guide.locator('ul.sites > li.card h2')
     await cards.filter({ hasText: /^Suite Local$/ }).waitFor()
-    const names = await cards.allInnerTexts()
-    const sites = names.map(name => name.trim()).filter(name => name && name !== 'Add a site' && name !== '添加站点')
-    assert.deepEqual(sites, ['Suite Local', 'Office Local'])
-    assert.equal(sites.includes('127.0.0.1'), false)
-    await shot(page, 'web-duplicate.png')
+    assert.deepEqual(await cards.allInnerTexts(), ['Office Local', 'Suite Local'])
+    const officeCard = guide.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Office Local', exact: true }) })
+    await officeCard.getByRole('button', { name: /^(Continue|继续)$/ }).waitFor()
+
+    if (preview) {
+      await shot(page, 'web-guide-desktop.png')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize({ width: 320, height: 900 })
+      await page.mouse.move(310, 890)
+      await expect.poll(() => guide.evaluate(el => el.clientWidth)).toBeGreaterThan(240)
+      await expect.poll(() => guide.evaluate(el => Array.from(el.querySelectorAll('.guide,.sites,.card,.drop,.form-actions'))
+        .filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.className))).toEqual([])
+      await officeCard.getByRole('button', { name: /^(Choose \.zip|选择 \.zip 文件)$/ }).click({ trial: true })
+      await shot(page, 'web-guide-narrow.png')
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        officeCard.getByRole('button', { name: /^(Export share pack|导出分享包)$/ }).click(),
+      ])
+      await officeCard.locator('input[type=file]').setInputFiles({
+        name: 'erp-test.zip',
+        mimeType: 'application/zip',
+        buffer: readFileSync(await download.path()),
+      })
+      await officeCard.getByRole('status').filter({ hasText: /Share pack imported|已导入分享包/ }).waitFor()
+      assert.equal(await guide.getByRole('status').count(), 1)
+      const add = guide.getByRole('button', { name: /^(Add a site|添加站点)$/ })
+      await add.click()
+      await expect.poll(() => guide.locator('input[type=url]').evaluate(el => el === document.activeElement)).toBe(true)
+      await expect.poll(() => guide.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+      await shot(page, 'web-guide-narrow-form.png')
+      await guide.getByRole('button', { name: /^(Cancel|取消)$/ }).click()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const suiteCard = guide.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Suite Local', exact: true }) })
+      await suiteCard.getByRole('button', { name: /^(Open|打开)$/ }).click()
+      await expect.poll(() => composerText(page)).toBe(draft)
+      await openGuide(page)
+      await suiteCard.getByRole('button', { name: /^(Continue|继续)$/ }).waitFor()
+      assert.equal(await guide.getByText(/Share pack imported|已导入分享包/).count(), 0)
+    }
     assert.equal(pageErrors.filter(error => !/favicon/i.test(error)).length, 0, pageErrors.join('\n'))
   } catch (error) {
     if (!String(error?.message ?? error).includes('model-less page')) await shot(page, 'web-failure.png')
