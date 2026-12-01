@@ -8,7 +8,7 @@
 
 插件仍然只学习浏览器实际显示过的内容。之后的问题读取一段短的层级摘要和一页证据。ERP 写入要等一次新的批准。插件不带你公司的站点知识。
 
-**ERP 0.1.7** 对齐 **DSH 0.2.2-rc.5**，需要 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。桌面检查覆盖 Linux x64。Windows 与 macOS 验收仍待完成。`npm run verify` 使用测试模型适配器和 ERP 夹具。
+**ERP 0.1.7-rc.1** 对齐 **DSH 0.2.2-rc.5**，需要 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。Web 和 CLI 检查覆盖 Linux x64。Windows 与 macOS 桌面端仍待验收。`npm run verify` 使用测试模型适配器和 ERP 夹具。
 
 ## ERP 还没有找得到的工作区时
 
@@ -59,18 +59,18 @@ Adapt ERP 放在 dsh 里做这件事。它按浏览器实际显示的内容建�
 
 装进桌面 profile，然后重启 DeepSeek Harness。左侧导航在中文界面显示 **ERP 助手**，在英文界面显示 **Adapt ERP**。包名是 `@guosheng_047/dsh-erp`。
 
-ERP 0.1.7 发布后可用下面的 npm 命令安装。发布前可[构建并安装本仓库的 TGZ](development.md#本地安装包)。
+预览版走 npm 的 `next` 标签。发布后可用下面的命令固定安装该版本。发布前可[构建并安装本仓库的 TGZ](development.md#本地安装包)。
 
 已有 DSH，并已配置模型：
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7-rc.1
 ```
 
 只有 Node：
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7-rc.1
 ```
 
 浏览器提供方会准备 Chromium。Linux 还需要图形会话和 Chromium 系统库。
@@ -80,7 +80,7 @@ npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- d
 不是桌面应用的宿主，把同一条命令里的 profile 换成 `web`：
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7-rc.1
 ```
 
 ## 桌面

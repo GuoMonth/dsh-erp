@@ -1,5 +1,5 @@
 name: Release npm package
-run-name: Release ${{ inputs.version }} to latest (dry-run=${{ inputs.dry_run }})
+run-name: Release ${{ inputs.version }} (dry-run=${{ inputs.dry_run }})
 
 on:
   workflow_dispatch:
@@ -54,8 +54,7 @@ jobs:
       - name: Check release identity and package
         id: package
         run: node scripts/release.mjs prepare
-      # Set latest in the publish operation itself; OIDC cannot run npm dist-tag add.
-      - name: Publish to latest using Trusted Publishing
+      - name: Publish to the selected tag using Trusted Publishing
         if: ${{ !inputs.dry_run && inputs.auth == 'trusted' && steps.package.outputs.publish_needed == 'true' }}
         env:
           RELEASE_TARBALL: ${{ steps.package.outputs.tarball }}

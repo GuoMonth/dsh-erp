@@ -2,7 +2,7 @@
 
 [简体中文](npm-publishing.md) · [Guides](index.md)
 
-The package is `@guosheng_047/dsh-erp`. All releases publish to npm `latest`; Alpha/Beta/RC versions retain GitHub's prerelease label. The unscoped `dsh-erp` package belongs to another project.
+The package is `@guosheng_047/dsh-erp`. Regular releases use npm `latest`. Alpha/Beta/RC releases can opt into the preview channel with `publishConfig.tag: next`. GitHub marks these versions as prereleases. The unscoped `dsh-erp` package belongs to another project.
 
 ## Release
 
@@ -15,7 +15,7 @@ The Action runs only by manual dispatch. It builds and checks the artifact; loca
 
 ## Retry
 
-The workflow rejects a lower `latest`, different bytes at an existing version, a conflicting source tag or asset. Retry on the same source commit and artifact after partial success; do not republish altered content at the same version. Registry propagation is polled for about 2.5 minutes without repeating publication.
+The workflow rejects a rollback of the selected tag, different bytes at an existing version, a conflicting source tag or asset. Retry on the same source commit and artifact after partial success; do not republish altered content at the same version. Registry propagation is polled for about 2.5 minutes without repeating publication.
 
 ## Trusted Publisher
 
