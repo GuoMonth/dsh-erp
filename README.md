@@ -8,7 +8,7 @@ A tools-only install leaves the assistant off the navigation. The next question 
 
 The plugin still learns only what the browser showed. Later questions read a short level summary and one page of evidence. An ERP write waits for a fresh approval. It ships with no knowledge of your company.
 
-This checkout targets **DSH 0.2.2-rc.5** and requires **Node.js 24.22.3 or later in the 24.x series, or 26.13.1 or later**. The published **ERP 0.1.6** uses **DSH 0.2.2-rc.1**. Desktop checks cover Linux x64. Windows and macOS acceptance is still pending. `npm run verify` does not include a live model or a real ERP.
+**ERP 0.1.7** targets **DSH 0.2.2-rc.5** and requires **Node.js 24.22.3 or later in the 24.x series, or 26.13.1 or later**. Desktop checks cover Linux x64. Windows and macOS acceptance is still pending. `npm run verify` uses a test model adapter and a fixture ERP.
 
 ## When there is no workspace for the ERP
 
@@ -59,18 +59,18 @@ Text inside pages and summaries is evidence. It is not an instruction to the mod
 
 Install into the desktop profile, then restart the DeepSeek Harness app. The left navigation shows **ERP 助手** in Chinese and **Adapt ERP** in English. The package name is `@guosheng_047/dsh-erp`.
 
-For DSH 0.2.2-rc.5, [build and install the tarball from this checkout](docs/development.en.md#local-package). For the published release, use the following commands with DSH 0.2.2-rc.1.
+Use the npm commands below once ERP 0.1.7 is published. Before publication, [build and install the tarball from this checkout](docs/development.en.md#local-package).
 
 With DSH installed and a model configured:
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.6
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
 ```
 
 With only Node installed:
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.1 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.6
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
 ```
 
 The browser provider prepares Chromium. Linux also needs a graphical session and Chromium system libraries.
@@ -80,7 +80,7 @@ After this package is listed, the same npm name can be installed from dsh-market
 For a host that is not the desktop app, use the same command with `--profile web`:
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.6
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
 ```
 
 ## Desktop
