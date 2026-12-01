@@ -6,6 +6,7 @@ import type { ErpResult } from './api.js'
 
 interface Envelope { type?: unknown; rpcId?: unknown; payload?: unknown }
 export interface ErpActions {
+  readonly nativeBrowser?: boolean
   exportPack(siteId: string): Promise<{ fileName: string; bytes: string }>
   importPack(siteId: string, bytes: Buffer): Promise<{ warnings: string[] }>
 }
@@ -57,7 +58,9 @@ export function registerErpChannel(ctx: Context, catalog: SiteCatalog, actions?:
           const result = op === 'export-pack' || op === 'import-pack'
             ? await desktopAction(catalog, actions, payload as object)
             : erpRequest(catalog, payload)
-          return json(200, { type: 'server-response', rpcId: body.rpcId, result })
+          return json(200, { type: 'server-response', rpcId: body.rpcId, result: result.ok && op === 'list'
+            ? { ok: true, value: { ...result.value, nativeBrowser: actions?.nativeBrowser === true } }
+            : result })
         } catch (error) {
           return json(200, { type: 'server-response', rpcId: body.rpcId, result: erpFailure(error) })
         }

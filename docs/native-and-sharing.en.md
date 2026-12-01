@@ -6,12 +6,16 @@
 
 Standard installation inserts the package `@guosheng_047/dsh-erp`. The desktop client attaches to that row. The host entry is the same one exported from `./native`: it reuses DSH tools, Sessions, approvals, attachments and Skills. An existing Browser Use provider is reused; otherwise official Playwright MCP is loaded.
 
-1. Open the site conversation from Adapt ERP. In a single-site profile, call `erp_system_status` to associate the current conversation. Use `erp_native_status` to see its scope and snapshot tools, then open the configured entry and sign in manually.
-2. Take a snapshot with `browserSnapshotTool`, then call `erp_native_observation_save` immediately. Evidence belongs to the same Agent, site scope, and active provider. A subsequent native operation invalidates the capture.
+Open the site conversation from Adapt ERP and select a model. Choose **Open sign-in browser**, approve opening the site, and sign in manually in the window Browser Use operates. Choose **Take snapshot** and approve the capture. When the snapshot shows the signed-in site, choose **Continue exploring** to run the host command `/explore`. The right Sidebar Browser can preview the site in its own browser session.
+
+1. In a single-site profile, call `erp_system_status` to associate the current conversation. Use `erp_native_status` to see its scope, `browserNavigationTool`, and `browserSnapshotTool`. `browserAvailable` reports whether this Session can use the snapshot tool.
+2. Take a snapshot with `browserSnapshotTool`, then immediately run `/explore` to advance the round or call `erp_native_observation_save` to preserve an observation. Evidence belongs to the same Agent, site scope, and active provider. A subsequent native operation invalidates the capture.
 3. A saved snapshot is normalized into importable `browser-learning-v1` evidence. Use `erp_learning_begin` so the controller owns the frontier, and `erp_knowledge_record` for a local revision that cites the observation ID and an exact quote.
 4. After an operation, take a fresh snapshot and check the outcome. Saved observations are historical evidence; their element references cannot be reused.
 
 ERP supports snapshots from official Playwright MCP and Chrome DevTools MCP. Stagehand and other providers without an ERP adapter can still run under DSH policy. Their `browserSnapshotTool` is `null`, and exploration reports that the active provider lacks an ERP snapshot tool. Playwright keeps its upstream tool names and arguments. Its click tool uses `target`. Ending an attached Playwright session releases the connection and retains the external browser.
+
+The default Playwright MCP browser preserves sign-in across turns of a live DSH Session. A new Session or runtime can require another sign-in. To retain a valid sign-in, keep a dedicated Chromium instance running and connect through `browserEndpoint`. If the host already provides Browser Use, its provider controls the connection. RC5 allows one live Session per attachment. Release the previous owner before creating or reactivating the next Session.
 
 ERP adds per-call approval for Playwright MCP, Chrome DevTools MCP, Stagehand, and native Cua Driver tools in a site-associated conversation. Other conversations use the host's approval policy. A host denial or cancellation stands. Navigation and ERP writes require confirmation. A local knowledge revision affects the index on this machine. ERP checks browser URLs when admitting evidence. Screenshots and tool results follow DSH attachment handling and may contain private information.
 

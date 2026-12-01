@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
+import type { ModelSelectionProjection } from '@deepseek-ai/dsh-agent/types'
 import type {} from '@deepseek-ai/dsh-commands/remote'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { ISessions, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { CommandContribution, CommandUiContract } from '@deepseek-ai/dsh-client-ui-commands/client'
@@ -23,8 +25,7 @@ const NS = 'erp-assistant'
 const zh: Record<string, string> = {
   entry: PRODUCT_ENTRY.zh,
   title: PRODUCT_ENTRY.zh,
-  lede: '在右侧浏览器里自己登录。这里只保存书签，不保存密码。',
-  firstRun: '还没有站点。粘贴 ERP 网址，显示名可以留空。登录留在右侧浏览器。',
+  firstRun: '粘贴 ERP 网址。显示名可以留空。',
   returning: '继续上次打开的站点，或从列表里打开另一个。每个站点有自己的工作区文件夹和本地索引。',
   name: '显示名',
   nameHint: '可留空，默认用主机名',
@@ -35,14 +36,21 @@ const zh: Record<string, string> = {
   edit: '编辑',
   open: '打开',
   continue: '继续',
-  continueHint: '恢复该站点的对话，并在右侧浏览器打开站点入口。登录由你自己完成。',
+  continueHint: '恢复该站点的对话。',
   explore: '一键探索',
   newChat: '新对话',
-  newChatHint: '新对话仍在这个 ERP 里。右侧浏览器会打开站点入口。同一文件夹里的对话共用这次登录；重启应用后可能要再登录一次。',
+  newChatHint: '新对话使用同一个站点索引，可能需要在工具浏览器重新登录。',
   explorePaused: '还看不到已登录界面，探索已暂停。登录后在对话里继续这一轮。未完成的范围不会标成完成。',
   explorePartial: '探索已开始，这一轮还没有走完。已有结果可以读，未完成的范围保持未完成。',
   exploreRound: '这一轮已经走完。覆盖率只算这一轮。',
-  exploreHint: '先登录 ERP，在当前会话获取原生浏览器快照，再运行 /探索。',
+  exploreHint: '在工具使用的浏览器里登录 ERP，获取快照，再继续 /探索。',
+  signInBrowser: '打开登录浏览器',
+  takeSnapshot: '获取快照',
+  continueExplore: '继续探索',
+  signInPrompt: '请调用 erp_system_status 和 erp_native_status。仅在当前会话与该站点关联且 browserAvailable 为 true 时，使用 browserNavigationTool 打开该站点的 entryUrl。等我在工具浏览器窗口手动登录。请保留现有登录状态，停在打开页面这一步。不请求密码、不操作表单。若当前会话无法使用工具，说明原因。',
+  snapshotPrompt: '请调用 erp_system_status 和 erp_native_status。仅在当前会话与该站点关联且 browserAvailable 为 true 时，使用 browserSnapshotTool 获取工具浏览器当前页面的快照。仅取快照，不进行导航、登录或其他操作。若已看到配置站点的登录后页面，请提示我点击「继续探索」，否则说明需要的步骤。',
+  modelRequired: '请先在当前对话选择模型，再使用浏览器工具。',
+  browserRequestFailed: '无法提交浏览器请求。请查看当前会话的提示。',
   exploreCommand: '探索',
   exploreCommandHint: '读取菜单和结构，深度停在 3。还没登录会暂停。',
   updateCommand: '更新探索',
@@ -63,14 +71,13 @@ const zh: Record<string, string> = {
   warnDuplicate: '重复编号',
   warnDangling: '引用了未导入的记录',
   remove: '移除',
-  empty: '还没有站点。粘贴网址，打开后在右侧浏览器登录。',
   firstHint: '粘贴 http 或 https 网址。深链会整理成站点入口。网址里的账号和密码不会保存。',
   editHint: '改显示名不会换成另一个站点。换成另一个 ERP 会另起一份索引，已经绑定的对话不会被挪过去。',
   saved: '添加站点时会建立它的工作区文件夹。移除只是从列表拿掉，索引还留在这台机器上。',
   working: '正在打开…',
   channel: '还连不上桌面里的 ERP 助手。重启 dsh 后再试。',
   browser: '官方右侧浏览器还不可用。',
-  password: '不能提交密码。请在右侧浏览器里自己登录。',
+  password: '密码请在登录浏览器里输入。',
   urlInvalid: '网址需要是 http 或 https。',
   baseRequired: '这个网址不能整理成站点入口。',
   unknownSite: '列表里没有这个站点。',
@@ -83,8 +90,7 @@ const zh: Record<string, string> = {
 const en: Record<string, string> = {
   entry: PRODUCT_ENTRY.en,
   title: PRODUCT_ENTRY.en,
-  lede: 'Sign in yourself in the browser on the right. This page stores only the bookmark, not a password.',
-  firstRun: 'No sites yet. Paste the ERP URL. The display name can stay empty. Sign in on the right.',
+  firstRun: 'Paste the ERP URL. The display name can stay empty.',
   returning: 'Continue the site you opened last, or open another from the list. Each site keeps its own workspace folder and local index.',
   name: 'Display name',
   nameHint: 'Optional. Defaults to the hostname',
@@ -95,14 +101,21 @@ const en: Record<string, string> = {
   edit: 'Edit',
   open: 'Open',
   continue: 'Continue',
-  continueHint: 'Restore this site\'s conversation and open its site entry on the right. Sign in yourself.',
+  continueHint: 'Restore this site’s conversation.',
   explore: 'Start exploring',
   newChat: 'New chat',
-  newChatHint: 'New chat stays on this ERP. The browser on the right opens the site entry. Chats in this folder share that sign-in. Restarting the app may ask you to sign in again.',
+  newChatHint: 'A new chat uses the same site index and may need a fresh sign-in in its browser.',
   explorePaused: 'The logged-in page is not visible yet, so exploration is paused. Continue this round in the conversation after you sign in. Unfinished scope is not marked complete.',
   explorePartial: 'Exploration has started, and this round is not finished. Results so far stay readable. Unfinished scope stays unfinished.',
   exploreRound: 'This round is finished. Coverage counts this round only.',
-  exploreHint: 'Sign in to ERP, take a native browser snapshot in this conversation, then run /探索.',
+  exploreHint: 'Sign in in the window used by the browser tools, take a snapshot, then continue with /探索.',
+  signInBrowser: 'Open sign-in browser',
+  takeSnapshot: 'Take snapshot',
+  continueExplore: 'Continue exploring',
+  signInPrompt: 'Call erp_system_status and erp_native_status. If this conversation is associated with that site and browserAvailable is true, use browserNavigationTool to open its entryUrl. Stop after opening the page so I can sign in manually in the tool browser. Preserve the browser’s sign-in state. Do not ask for credentials or interact with forms. If the tool is unavailable in this Session, explain why.',
+  snapshotPrompt: 'Call erp_system_status and erp_native_status. If this conversation is associated with that site and browserAvailable is true, use browserSnapshotTool to capture the current page in the tool browser. Take a snapshot only. If the configured site’s signed-in page is visible, tell me to select Continue exploring. Otherwise explain what I need to do.',
+  modelRequired: 'Select a model in this conversation to use the browser tools.',
+  browserRequestFailed: 'The browser request could not be sent. Check this conversation for details.',
   exploreCommand: 'Explore',
   exploreCommandHint: 'Read the menu and structure, stopping at depth 3. It pauses until you are signed in.',
   updateCommand: 'Update explore',
@@ -123,14 +136,13 @@ const en: Record<string, string> = {
   warnDuplicate: 'duplicate id',
   warnDangling: 'missing reference',
   remove: 'Remove',
-  empty: 'No sites yet. Paste a URL, then sign in on the right.',
   firstHint: 'Paste an http or https URL. A deep link becomes the site entry. A username or password in the URL is not saved.',
   editHint: 'Changing the display name keeps this site. A different ERP starts another index. Conversations already bound are not moved.',
   saved: 'Adding a site creates its workspace folder. Remove only takes it off this list. The index stays on this machine.',
   working: 'Opening…',
   channel: 'Adapt ERP is not connected in the desktop yet. Restart dsh and try again.',
   browser: 'The official browser on the right is not available yet.',
-  password: 'A password cannot be submitted. Sign in yourself in the browser on the right.',
+  password: 'Enter your password in the sign-in browser.',
   urlInvalid: 'The URL must be http or https.',
   baseRequired: 'This URL cannot be saved as a site entry.',
   unknownSite: 'That site is not in this list.',
@@ -156,7 +168,7 @@ interface ClientCtx extends Pick<Context, 'remote'> {
 
 interface ListedSite extends OpenSite { name: string }
 interface ExploreStatus { state: string; pausedUntilLogin: boolean; complete: boolean }
-interface GuideValue { sites: ListedSite[]; lastOpenedId?: string; explore?: ExploreStatus; pack?: { fileName: string; bytes: string }; imported?: { warnings: string[] } }
+interface GuideValue { sites: ListedSite[]; lastOpenedId?: string; nativeBrowser?: boolean; explore?: ExploreStatus; pack?: { fileName: string; bytes: string }; imported?: { warnings: string[] } }
 interface RpcResult { ok: boolean; value?: GuideValue; error?: { message?: string } }
 
 export const inject = ['slots', 'locale', 'remote', 'remote.commands']
@@ -204,7 +216,9 @@ const STYLE = `
 .erp-assistant .form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .erp-assistant>.error{margin:0 0 12px}
 .erp-assistant .error{color:var(--dsw-alias-danger,inherit)}
-.erp-explore-hint{margin:8px 0 0;max-width:28rem;color:var(--dsw-alias-label-secondary,inherit);font-size:13px;line-height:1.45}
+.erp-browser-dock{display:grid;gap:6px;padding:4px 0;color:var(--dsw-alias-label-secondary,inherit);font-size:13px;line-height:1.45}
+.erp-browser-dock p{margin:0}
+.erp-browser-actions{display:flex;flex-wrap:wrap;gap:4px}
 `
 
 function installStyle(): () => void {
@@ -308,27 +322,19 @@ interface FileDrop {
   dataTransfer?: { files?: ArrayLike<File>; dropEffect?: string }
 }
 
-let hintedSession = ''
-let notedSession = ''
-let notedText = ''
 let parkedGuideError = ''
-const hintListeners = new Set<() => void>()
+interface SessionFeedback { nativeBrowser?: boolean; note?: string }
+const feedback = new Map<string, SessionFeedback>()
+const feedbackListeners = new Set<() => void>()
 
-function markExploreHint(sessionId: string): void {
-  hintedSession = sessionId
-  for (const listener of hintListeners) listener()
+function updateFeedback(sessionId: string, patch: SessionFeedback): void {
+  feedback.set(sessionId, { ...feedback.get(sessionId), ...patch })
+  for (const listener of feedbackListeners) listener()
 }
 
-/** A one-line note on the session that is actually on screen. The guide unmounts when that session opens. */
-function markSessionNote(sessionId: string, text: string): void {
-  notedSession = sessionId
-  notedText = text
-  for (const listener of hintListeners) listener()
-}
-
-function watchExploreHint(listener: () => void): () => void {
-  hintListeners.add(listener)
-  return () => { hintListeners.delete(listener) }
+function subscribeFeedback(listener: () => void): () => void {
+  feedbackListeners.add(listener)
+  return () => { feedbackListeners.delete(listener) }
 }
 
 /** Cordis `get` returns `undefined` for a service this fiber did not inject. */
@@ -337,36 +343,54 @@ function readService(ctx: ClientCtx, name: string): unknown {
 }
 
 async function executeExplore(ctx: ClientCtx, sessionId: SessionId, line: '/explore' | '/explore-update'): Promise<void> {
-  if (hintedSession === sessionId) {
-    hintedSession = ''
-    for (const listener of hintListeners) listener()
-  }
   const response = await ctx.remote.commands.execute(sessionId, line, [])
   if (!response.ok) throw new Error('ERP_EXPLORE_COMMAND_FAILED', { cause: response.error })
   if (!response.value) throw new Error('ERP_EXPLORE_COMMAND_UNAVAILABLE')
+  updateFeedback(sessionId, { note: response.value.result.text ?? '' })
 }
 
-function ExploreHint({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
-  const sidebar = readService(ctx, 'sidebarRight') as ISidebarRight | undefined
-  const [sessionId, setSessionId] = useState(() => String(sidebar?.mounted?.getSnapshot() ?? ''))
-  const [rev, setRev] = useState(0)
-  useEffect(() => {
-    const mounted = sidebar?.mounted
-    const read = () => { setSessionId(String(mounted?.getSnapshot() ?? '')); setRev(value => value + 1) }
-    read()
-    const stopMounted = mounted?.subscribe(read)
-    const stopHint = watchExploreHint(read)
-    return () => { stopMounted?.(); stopHint() }
-  }, [sidebar])
-  void rev
-  if (!sessionId) return null
-  const note = sessionId === notedSession ? notedText : ''
-  const explore = sessionId === hintedSession
-  if (!note && !explore) return null
-  return <>
-    {note ? <p className="erp-explore-hint">{note}</p> : null}
-    {explore ? <p className="erp-explore-hint">{t('exploreHint')}</p> : null}
-  </>
+function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnapshot; t: (key: string) => string }) {
+  const { sessionId } = session
+  const state = useSyncExternalStore(subscribeFeedback, () => feedback.get(sessionId))
+  const [pending, setPending] = useState(false)
+  if (!state?.nativeBrowser && !state?.note) return null
+
+  async function browserPrompt(key: 'signInPrompt' | 'snapshotPrompt') {
+    const sessions = readService(ctx, 'sessions') as ISessions | undefined
+    const binding = sessions?.binding(sessionId)
+    if (!binding) {
+      updateFeedback(sessionId, { note: t('session') })
+      return
+    }
+    const model = binding.session.projections.faceOf('modelSelection').getSnapshot() as ModelSelectionProjection | undefined
+    if (!(model?.next ?? model?.lastUsed)) {
+      updateFeedback(sessionId, { note: t('modelRequired') })
+      return
+    }
+    setPending(true)
+    try {
+      const result = await binding.session.prompt([{ type: 'text', text: t(key) }], 'queue')
+      const note = result.ok ? '' : t(result.error.code === 'session/model-unavailable' ? 'modelRequired' : 'browserRequestFailed')
+      updateFeedback(sessionId, { note })
+    } catch {
+      updateFeedback(sessionId, { note: t('browserRequestFailed') })
+    } finally { setPending(false) }
+  }
+  async function resume() {
+    setPending(true)
+    try { await executeExplore(ctx, sessionId, '/explore') }
+    catch (cause) { updateFeedback(sessionId, { note: message(t, cause) }) }
+    finally { setPending(false) }
+  }
+  const busy = pending || session.running || session.awaitingFirstTurn
+  return <div className="erp-browser-dock">
+    <p role="status">{state.note || (state.nativeBrowser ? t('exploreHint') : '')}</p>
+    {state.nativeBrowser ? <div className="erp-browser-actions">
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('signInPrompt') }}>{t('signInBrowser')}</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('snapshotPrompt') }}>{t('takeSnapshot')}</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => { void resume() }}>{t('continueExplore')}</Button>
+    </div> : null}
+  </div>
 }
 
 function registerSlash(ctx: ClientCtx, t: (key: string) => string): void {
@@ -375,7 +399,7 @@ function registerSlash(ctx: ClientCtx, t: (key: string) => string): void {
   const action = (hostLine: '/explore' | '/explore-update') => (session: { sessionId?: string }) => {
     if (!session.sessionId) return
     const sessionId = SessionId(session.sessionId)
-    void executeExplore(ctx, sessionId, hostLine).catch((cause: unknown) => { markSessionNote(sessionId, message(t, cause)) })
+    void executeExplore(ctx, sessionId, hostLine).catch((cause: unknown) => { updateFeedback(sessionId, { note: message(t, cause) }) })
   }
   ctx.effect(() => {
     const stop = [
@@ -412,12 +436,14 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
   const [importNote, setImportNote] = useState('')
   const [importBad, setImportBad] = useState(false)
   const [ready, setReady] = useState(false)
+  const [nativeBrowser, setNativeBrowser] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const dragDepth = useRef(0)
   const addRef = useRef<HTMLLIElement | null>(null)
   function applyGuide(value: GuideValue) {
     setSites(value.sites)
     setLastOpenedId(value.lastOpenedId ?? '')
+    if (value.nativeBrowser !== undefined) setNativeBrowser(value.nativeBrowser)
     if (value.explore) setStatus(exploreNote(t, value.explore))
     if (value.imported) {
       const warnings = packWarnings(t, value.imported.warnings)
@@ -458,7 +484,7 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
         clearForm()
         try {
           const sessionId = await open(existing)
-          if (sessionId) markSessionNote(sessionId, text)
+          if (sessionId) updateFeedback(sessionId, { note: text })
         } finally { setBusy(false) }
         return
       }
@@ -471,7 +497,7 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
       clearForm()
       if (!edited) {
         const created = value.sites.find(site => site.entryUrl === bookmark.entryUrl)
-        if (created) await open(created, false, { prefill: '/探索' })
+        if (created) await open(created, false, nativeBrowser ? undefined : { prefill: '/探索' })
       } else {
         const saved = value.sites.find(site => site.id === edited)
         if (saved) await ensureWorkspace(workspaces(), saved.workspaceDir, saved.name)
@@ -490,15 +516,17 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
       const conversation = readService(ctx, 'conversation') as IConversation | undefined
       const hostWorkspaces = workspaces()
       if (!layout || !sessions || !uiWorkspace || !sidebar) throw new Error('ERP_BROWSER_UNAVAILABLE')
+      const tabs = readService(ctx, 'sidebarRightTabs') as Context['sidebarRightTabs'] | undefined
       const sessionId = await openErpSite({
         layout, sessions, uiWorkspace, sidebar, ...(conversation ? { conversation } : {}), ...(hostWorkspaces ? { workspaces: hostWorkspaces } : {}),
         bind: async (siteId, sessionId) => { await guideOf(ctx, { op: 'bind', siteId, sessionId }) },
-        hint: markExploreHint,
-      }, site, { ...(fresh ? { fresh: true } : {}), ...(follow?.prefill ? { prefill: follow.prefill } : {}) })
+      }, site, { fresh, preview: !tabs || tabs.get('browser') !== undefined,
+        ...(follow?.prefill ? { prefill: follow.prefill } : {}) })
+      if (nativeBrowser) updateFeedback(sessionId, { nativeBrowser: true })
       applyGuide(await guideOf(ctx, { op: 'opened', id: site.id }))
       if (follow?.explore && sidebar.mounted.getSnapshot() === sessionId) {
         try { await executeExplore(ctx, sessionId, '/explore') }
-        catch (cause) { markSessionNote(sessionId, message(t, cause)) }
+        catch (cause) { updateFeedback(sessionId, { note: message(t, cause) }) }
       }
       return sessionId
     } catch (cause) {
@@ -692,10 +720,10 @@ export function apply(ctx: ClientCtx): void {
   const host = ctx as ClientCtx & { inject?(names: string[], plugin: (scope: ClientCtx) => void): void }
   if (host.inject) host.inject(['commandUi'], scope => { registerSlash(scope, t) })
   else registerSlash(ctx, t)
-  ctx.slots.inject('conversation.hero.options', () => ctx.slots.register({
-    name: 'conversation.hero.options', id: 'erp-explore-hint', order: 20, locale: NS,
-  }, function ErpExploreHint(props: { t?: (key: string) => string }) {
-    return <ExploreHint ctx={ctx} t={props.t ?? t} />
+  ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+    name: 'conversation.input.dock', id: 'erp-browser', order: 20, locale: NS,
+  }, function ErpBrowserDock(props: { session: SessionSnapshot; t?: (key: string) => string }) {
+    return <BrowserDock key={props.session.sessionId} ctx={ctx} session={props.session} t={props.t ?? t} />
   }))
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist', id: PRODUCT_PANEL, order: 8, locale: NS, label: () => t('entry'),

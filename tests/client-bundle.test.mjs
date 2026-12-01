@@ -21,9 +21,10 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     seen.add(spec)
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null, Fragment: Symbol.for('react.fragment') }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: () => null }
     throw new Error(`unexpected require ${spec}`)
   })
-  assert.deepEqual([...seen], ['react', 'react/jsx-runtime'])
+  assert.deepEqual([...seen].sort(), ['@deepseek-ai/dsh-client-ui-primitives', 'react', 'react/jsx-runtime'])
   assert.equal(typeof exports.apply, 'function')
   assert.equal(exports.inject.join(','), 'slots,locale,remote,remote.commands')
   const dict = {}
@@ -48,7 +49,7 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(entry.options.label(), 'ERP 助手')
   assert.notEqual(dict.zh.firstRun, dict.zh.returning)
   assert.equal(dict.zh.continue, '继续')
-  assert.match(dict.zh.continueHint, /入口/)
+  assert.match(dict.zh.continueHint, /对话/)
   assert.equal(dict.zh.explore, '一键探索')
   assert.equal(dict.en.explore, 'Start exploring')
   assert.match(dict.zh.exploreHint, /\/探索/)
@@ -61,10 +62,8 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.match(code, /explore-update/)
   assert.match(code, /更新探索/)
   assert.equal(dict.zh.newChat, '新对话')
-  assert.match(dict.zh.newChatHint, /共用这次登录/)
-  assert.match(dict.en.newChatHint, /share that sign-in/)
-  assert.match(dict.zh.newChatHint, /再登录/)
-  assert.match(dict.en.newChatHint, /sign in again/)
+  assert.match(dict.zh.newChatHint, /重新登录/)
+  assert.match(dict.en.newChatHint, /fresh sign-in/)
   assert.equal(dict.zh.password.includes('密码'), true)
   const slots = value => [...value.matchAll(/\{[a-z]+\}/g)].map(match => match[0]).sort()
   assert.deepEqual(Object.keys(dict.zh).sort(), Object.keys(dict.en).sort())
@@ -85,8 +84,8 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(dict.en.exportPack, 'Export share pack')
   assert.equal(dict.zh.addSite, '添加站点')
   assert.equal(dict.en.addSite, 'Add a site')
-  assert.match(dict.zh.newChatHint, /站点入口/)
-  assert.match(dict.en.newChatHint, /site entry/)
+  assert.match(dict.zh.newChatHint, /站点索引/)
+  assert.match(dict.en.newChatHint, /site index/)
   assert.match(dict.zh.importDrop, /\.zip/)
   assert.match(dict.en.importDrop, /\.zip/)
   assert.equal(dict.zh.url, '网址')
@@ -187,7 +186,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
       async rename(id, title) { titled.push(['rename', id, title]); return { workspaceId: id, path: '/tmp/erp-a', title, sessionIds: [] } },
     },
     conversation: { input: { requestDraftInitialization(binding, options) { drafted.push([binding.id, options.prompt, options.whenDraftExists]) } } },
-    hint(id) { drafted.push(['hint', id]) },
     async bind(siteId, id) { titled.push(['bind', siteId, id]) },
   }, { id: 'site_a', entryUrl: 'https://erp.example/app/', workspaceDir: '/tmp/erp-a', name: 'Alpha' }, { prefill: '/探索' })
   assert.equal(opened, 'sess-new')
@@ -197,7 +195,7 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     ['bind', 'site_a', 'sess-new'],
     ['tab', 'browser', 'https://erp.example/app/'],
   ])
-  assert.deepEqual(drafted, [['hint', 'sess-new'], ['sess-new', '/探索', 'keep']])
+  assert.deepEqual(drafted, [['sess-new', '/探索', 'keep']])
   assert.deepEqual(widths, [Math.round((1400 - 280) * 0.7)])
   await exports.openErpSite({
     sessions: { async create() { throw new Error('member session is restored') } },
@@ -356,6 +354,7 @@ test('the guide panel is cards and the share pack control is not the browser fil
   const exports = registered.factory(spec => {
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: Symbol.for('react.fragment') }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props) }
     throw new Error(`unexpected require ${spec}`)
   })
   const dict = {}
@@ -475,29 +474,33 @@ test('the guide panel is cards and the share pack control is not the browser fil
   assert.equal(calls.length, 2)
 })
 
-test('explore actions invoke the exact DSH session command and leave the composer alone', async () => {
+test('login and explore actions use the exact DSH session without editing the composer', async () => {
   const code = readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8')
   let registered
   const vmContext = { window: { __ModuleLoader__: { load(entry) { registered = entry } } }, console, setTimeout, clearTimeout, URL }
   vm.runInNewContext(code, vmContext)
   const site = { id: 'site_a', name: 'Suite Local', entryUrl: 'https://erp.example/app/', workspaceDir: '/tmp/a', sessionId: 'sess-1' }
-  const guideState = [[site], site.id, '', '', '', '', '', false, false, false, '', '', false, true]
+  const guideState = [[site], site.id, '', '', '', '', '', false, false, false, '', '', false, true, true]
   let cursor = 0
   const react = {
     useEffect() {},
     useRef(value) { return { current: value } },
     useState(initial) { return [cursor < guideState.length ? guideState[cursor++] : initial, () => {}] },
+    useSyncExternalStore(_subscribe, read) { return read() },
   }
   const element = (type, props) => ({ type, props: props ?? {} })
   const bundle = registered.factory(spec => {
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: Symbol.for('react.fragment') }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props) }
     throw new Error(`unexpected require ${spec}`)
   })
   const dict = {}
   const slash = new Map()
   const calls = []
+  const prompts = []
   let guide
+  let dock
   let mounted = 'sess-1'
   let result = { ok: true, value: { result: { kind: 'success' } } }
   const ctx = {
@@ -516,7 +519,13 @@ test('explore actions invoke the exact DSH session command and leave the compose
       if (name === 'uiWorkspace') return { openSession() { mounted = 'sess-1' } }
       if (name === 'sidebarRight') return { openTab() {}, mounted: { getSnapshot: () => mounted, subscribe() { return () => {} } } }
       if (name === 'workspaces') return { async create() { return { workspaceId: 'ws-1', title: site.name, sessionIds: ['sess-1'] } } }
-      if (name === 'sessions') return { binding() { throw new Error('should not touch the composer') } }
+      if (name === 'sessions') return { binding(id) {
+        assert.equal(id, 'sess-1')
+        return { session: {
+          projections: { faceOf() { return { getSnapshot: () => ({ next: { provider: 'fixture', model: 'fixture' } }) } } },
+          async prompt(content, mode) { prompts.push([id, content[0].text, mode]); return { ok: true } },
+        } }
+      } }
       return undefined
     },
     locale: {
@@ -525,18 +534,22 @@ test('explore actions invoke the exact DSH session command and leave the compose
     },
     slots: {
       inject(_name, register) { register() },
-      register(options, component) { if (options.name === 'main') guide = component; return () => {} },
+      register(options, component) {
+        if (options.name === 'main') guide = component
+        if (options.name === 'conversation.input.dock') dock = component
+        return () => {}
+      },
     },
   }
-  function exploreButton(node) {
-    if (Array.isArray(node)) return node.map(exploreButton).find(Boolean)
+  function button(node, label) {
+    if (Array.isArray(node)) return node.map(child => button(child, label)).find(Boolean)
     if (node == null || typeof node !== 'object') return undefined
-    if (typeof node.type === 'function') return exploreButton(node.type(node.props))
-    if (node.type === 'button' && node.props.children === '一键探索') return node
-    return exploreButton(node.props.children)
+    if (typeof node.type === 'function') return button(node.type(node.props), label)
+    if (node.type === 'button' && node.props.children === label) return node
+    return button(node.props.children, label)
   }
   bundle.apply(ctx)
-  exploreButton(element(guide, {})).props.onClick()
+  button(element(guide, {}), '一键探索').props.onClick()
   await new Promise(resolve => { setImmediate(resolve) })
   slash.get('探索').run({ sessionId: 'sess-2' })
   slash.get('更新探索').run({ sessionId: 'sess-3' })
@@ -551,4 +564,14 @@ test('explore actions invoke the exact DSH session command and leave the compose
   await new Promise(resolve => { setImmediate(resolve) })
   assert.deepEqual(calls.at(-1), ['sess-2', '/explore', []])
   assert.equal(calls.length, 4, 'an uncertain result is never submitted again')
+  assert.deepEqual(prompts, [], 'explore does not send a model prompt')
+  const session = element(dock, { session: { sessionId: 'sess-1' } })
+  button(session, '打开登录浏览器').props.onClick()
+  await new Promise(resolve => { setImmediate(resolve) })
+  button(session, '获取快照').props.onClick()
+  await new Promise(resolve => { setImmediate(resolve) })
+  assert.deepEqual(prompts, [
+    ['sess-1', dict.zh.signInPrompt, 'queue'],
+    ['sess-1', dict.zh.snapshotPrompt, 'queue'],
+  ])
 })

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Give ERP conversations explicit Browser Use sign-in, snapshot, and continue actions. The first two run through the active model and DSH's tool approvals. Show exploration feedback beside the composer and allow the workflow in Web profiles with the optional sidebar Browser disabled.
+
 ## 0.1.7
 
 - Scope ERP’s native tool approvals and evidence to site-associated conversations. Preserve host denials and cancellations, report supported snapshot tools, and bind window evidence approval to the exact capture.

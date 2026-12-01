@@ -4,7 +4,7 @@
 
 A tools-only install leaves the assistant off the navigation. The next question opens a blank chat, and the ERP you signed into is not the browser beside that chat. A second company uses the same conversation and the same index.
 
-**ERP 助手** is that workspace on the desktop. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Add it to the **desktop** profile on DSH **0.2.2-rc.5** and restart. The left navigation lists your sites. Continue puts that site's conversation in the middle and opens its entry URL in the official sidebar Browser on the right. You sign in yourself. There is no password field. Each site keeps its own conversation and its own local SQLite index.
+**ERP 助手** is that workspace on the desktop. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Add it to the **desktop** profile on DSH **0.2.2-rc.5** and restart. The left navigation lists your sites. Continue restores that site's conversation. Open the sign-in browser from the composer area, then sign in yourself. Each site keeps its own conversation and its own local SQLite index.
 
 The plugin still learns only what the browser showed. Later questions read a short level summary and one page of evidence. An ERP write waits for a fresh approval. It ships with no knowledge of your company.
 
@@ -15,7 +15,7 @@ The plugin still learns only what the browser showed. Later questions read a sho
 People who work in an ERP, and the operators who run dsh for them, hit the same walls:
 
 - **The assistant is not on the navigation.** Without a desktop entry, there is no place to return to. The next session starts as a blank chat.
-- **The signed-in site is not beside the chat.** Login belongs in the official sidebar Browser, on the right, while the conversation and approvals stay in the middle. A screenshot pasted into the prompt leaves with that conversation.
+- **The signed-in site is not beside the chat.** The site opens in the browser used by Browser Use, while the conversation and approvals stay in DSH. A screenshot pasted into the prompt leaves with that conversation.
 - **A second site is not the same index.** Two companies need two entry URLs, two conversations, and two local indexes. A conversation that is not bound to a site does not read either.
 - **Looking and posting get tangled.** Opening a page, typing into a field, and saving can happen in one wander. A query that autosaves is still a write. Operators need the open and the change as separate, visible steps.
 - **The record has to stay on this machine.** Login state, observations, and the database are working material. A colleague needs a reviewed note, not a copy of the session.
@@ -24,7 +24,7 @@ Adapt ERP sits in dsh for that job. It builds a depth-3 index from what the brow
 
 ### Returning to a site you already opened
 
-You added the site once. The next time you open ERP 助手, the list is there, and Continue is on the last site that is still listed. Continue restores that conversation and opens the entry URL in the sidebar Browser. If that row was removed, Continue does not open a different site. The first visit, with no sites, is only the setup form.
+You added the site once. The next time you open ERP 助手, the list is there, and Continue is on the last site that is still listed. Continue restores that conversation. The sidebar Browser previews the entry URL when enabled. If that row was removed, Continue does not open a different site. The first visit, with no sites, is only the setup form.
 
 ### A user looking for a transaction
 
@@ -32,7 +32,7 @@ You signed in once and let the plugin snapshot the entry and the pages you appro
 
 ### An operator adding a site
 
-You have a URL and an optional display name. On the desktop, open ERP 助手 and paste the address. There is no password field. Sign in yourself in the sidebar Browser. To declare the site in a profile file instead, stop DSH, set `system.url`, and start `dsh --profile web`. Ask for an entry snapshot, then approve each page the controller wants to open. The walk stops at the fields, tabs, and windows already visible. The model is not given a goal of finishing the ERP.
+You have a URL and an optional display name. On the desktop, open ERP 助手 and paste the address. There is no password field. Open the sign-in browser from the composer area and sign in there. To declare the site in a profile file instead, stop DSH, set `system.url`, and start `dsh --profile web`. Ask for an entry snapshot, then approve each page the controller wants to open. The walk stops at the fields, tabs, and windows already visible. The model is not given a goal of finishing the ERP.
 
 ### A builder staying on native dsh
 
@@ -40,7 +40,7 @@ You want the model to call ordinary dsh browser tools, keep the host's approval 
 
 ## Who it is for
 
-- People who need ERP 助手 on the left, that site's conversation in the middle, and that site's browser on the right.
+- People who want to return to a site’s conversation, browser, and local index from ERP 助手.
 - ERP users who want later dsh conversations to remember menus, pages, and fields from their own site.
 - Operators who configure one system URL, leave the password in the browser, and approve opens and writes one at a time.
 - Builders who put that behavior in DeepSeek Harness and need the storage and approval boundaries to stay explicit.
@@ -89,7 +89,7 @@ Restart the app after the desktop install above. Open the left-nav entry.
 
 With no sites yet, the page is a short setup: a URL and an optional display name. A deep link is reduced to the site entry. There is no password field.
 
-After a site exists, the same entry lists the sites and offers Continue for the one you opened last, if it is still listed. Continue restores that site's conversation in the middle and opens its entry URL in the official sidebar Browser on the right. Sign in yourself. If that site was removed, Continue does not switch you to a different one. Adding a site creates its workspace folder, names that folder with the display name, and opens its conversation with `/探索` filled in but not sent. The right browser opens at about 70% of the chat and browser together the first time in a page; dragging the divider after that keeps your width. Start exploring and `/探索` run the host command `/explore` for that conversation. Sign in to ERP and take a native browser snapshot in that conversation. Run the command again if the round is paused awaiting a fresh snapshot. `/更新探索` and `/explore-update` replace the previous round for that site. New chat opens another conversation in that folder and opens the site entry on the right. A new session created from the workspace list does the same when its folder is that site. Chats in one workspace share the desktop browser sign-in for this run. Restarting the app may ask you to sign in again. This plugin does not store the password or cookies. Edit can change the display name or the URL. Renaming keeps the site. A different ERP is another index, and conversations that were bound to the previous row are not moved. Remove only takes a site off the list. Its index stays on this machine. Each listed site and the resume card show that site's favicon, or the plugin mark when the icon cannot be loaded. A share pack does not include the icon.
+After a site exists, the same entry lists the sites and offers Continue for the one you opened last, if it is still listed. Continue restores that site's conversation and can preview its entry in the sidebar Browser. If that site was removed, Continue does not switch you to a different one. Adding a site creates its workspace folder, names that folder with the display name, and opens its conversation. The right browser opens at about 70% of the chat and browser together the first time in a page; dragging the divider after that keeps your width. Start exploring and `/探索` run the host command `/explore` for that conversation. Select a model, choose **Open sign-in browser**, and sign in manually in that window. Choose **Take snapshot**, then **Continue exploring**. The first two actions use the selected model and DSH tool approvals. `/更新探索` and `/explore-update` replace the previous round for that site. New chat opens another conversation in that folder and opens the site entry on the right. A new session created from the workspace list does the same when its folder is that site. Continue uses the active conversation’s browser. A new conversation may need a fresh sign-in. See [native operation](docs/native-and-sharing.en.md) for the optional attachment mode. Edit can change the display name or the URL. Renaming keeps the site. A different ERP is another index, and conversations that were bound to the previous row are not moved. Remove only takes a site off the list. Its index stays on this machine. Each listed site and the resume card show that site's favicon, or the plugin mark when the icon cannot be loaded. A share pack does not include the icon.
 
 Add another site the same way. It gets its own conversation and its own local index. A conversation that is not bound to a site does not read either index. Later questions should read the level summary and one page of evidence before a live observation.
 

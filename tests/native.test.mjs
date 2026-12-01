@@ -31,12 +31,23 @@ import * as NativeErp from '../dist/native.js'
 import * as Erp from '../dist/index.js'
 import { executeCall, mount } from './harness.mjs'
 
-test('official Browser Use attaches to real Chromium, respects approval, saves evidence and cleans Session ownership', { timeout: 60000 }, async t => {
+test('official Browser Use reuses a Chromium sign-in across sequential Sessions, with approval and fresh evidence', { timeout: 60000 }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'erp-native-'))
   const ctx = new Context()
   let browserContext
+  let logins = 0
   const server = createServer((request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html' })
+    if (request.method === 'POST' && request.url === '/erp/sign-in') {
+      logins++
+      response.writeHead(303, { location: '/erp/', 'set-cookie': 'erp_fixture_login=active; Path=/erp/; HttpOnly; SameSite=Strict' })
+      response.end()
+      return
+    }
+    response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' })
+    if (!request.headers.cookie?.split('; ').includes('erp_fixture_login=active')) {
+      response.end('<!doctype html><title>Sign in</title><form action="/erp/sign-in" method="post"><input type="password" aria-label="Password"><button>Sign in for test</button></form>')
+      return
+    }
     response.end('<!doctype html><title>Native ERP fixture</title><h1>Purchasing</h1><button onclick="this.outerHTML=\'<p>Outcome checked</p>\'">Continue</button>')
   })
   t.onTestFinished(async () => {
@@ -67,6 +78,7 @@ test('official Browser Use attaches to real Chromium, respects approval, saves e
   const status = await executeCall(ctx.tools, { name: 'erp_native_status', callId: ToolCallId('native-status'), signal: new AbortController().signal })
   assert.equal(status.isError, false, JSON.stringify(status)); assert.equal(status.value.browserProvider, 'playwright-mcp')
   assert.equal(status.value.browserSnapshotTool, 'mcp__playwright-mcp__browser_snapshot')
+  assert.equal(status.value.browserNavigationTool, 'mcp__playwright-mcp__browser_navigate')
   assert.equal(status.value.scope, null)
   assert.equal(ctx.tools.schemas().some(tool => tool.name === 'erp_browser_action'), false)
   const site = ctx.erp.catalog.sole()
@@ -99,10 +111,14 @@ test('official Browser Use attaches to real Chromium, respects approval, saves e
   assert.match(paused.result.text, /Exploration is paused/)
   assert.equal((await local.call('task', { scope, id: 'explore' })).state, 'paused')
   first.agent.session.append('turn/start', { turn: 1 })
+  assert.equal((await run('erp_native_status')).value.browserAvailable, true)
   assert.equal((await run('mcp__playwright-mcp__browser_navigate', { url })).isError, true)
   assert.equal((await attached.contexts()[0].pages()[0]?.url()) ?? 'about:blank', 'about:blank')
   answer = 'allowed-once'
   const navigation = await run('mcp__playwright-mcp__browser_navigate', { url }); assert.equal(navigation.isError, false, JSON.stringify(navigation))
+  const browserPage = attached.contexts()[0].pages()[0]
+  await browserPage.getByRole('button', { name: 'Sign in for test' }).click()
+  await browserPage.getByRole('heading', { name: 'Purchasing' }).waitFor()
   const snapshot = await run('mcp__playwright-mcp__browser_snapshot'); assert.equal(snapshot.isError, false, JSON.stringify(snapshot))
   const saved = await run('erp_native_observation_save'); assert.equal(saved.isError, false, JSON.stringify(saved)); assert.match(saved.value.text, /Purchasing/)
   assert.deepEqual((await run('erp_system_status')).value.scope, scope)
@@ -127,8 +143,9 @@ test('official Browser Use attaches to real Chromium, respects approval, saves e
   assert.match((await run('erp_native_observation_save')).value.text, /Outcome checked/)
   const second = await ctx.agents.create({ sessionId: SessionId('native-second'), meta: { cwd: site.workspaceDir } })
   await second.agent.whenIdle()
+  assert.equal((await run('erp_native_status', {}, second)).value.browserAvailable, false)
   const secondRound = await execute(second, '/explore-update')
-  assert.match(secondRound.result.text, /Exploration is paused/, 'another Agent cannot consume the browser snapshot')
+  assert.match(secondRound.result.text, /Browser tools are unavailable in this Session/, 'another Agent cannot consume the browser snapshot')
   second.agent.session.append('turn/start', { turn: 1 })
   assert.equal((await run('erp_native_observation_save', {}, second)).isError, true, 'another Agent cannot inherit captured evidence')
   assert.equal((await run('mcp__playwright-mcp__browser_snapshot', {}, second)).isError, true, 'attach reservation is exclusive')
@@ -137,6 +154,17 @@ test('official Browser Use attaches to real Chromium, respects approval, saves e
   first.agent.session.append('turn/end', { turn: 2, reason: { kind: 'completed' } }); await first.dispose()
   assert.equal(attached.isConnected(), true, 'host-owned attached browser stays open')
   assert.ok((await attached.contexts()[0].pages()[0].content()).includes('Outcome checked'))
+  const resumed = await ctx.agents.create({ sessionId: SessionId('native-resumed'), meta: { cwd: site.workspaceDir } })
+  await resumed.agent.whenIdle()
+  resumed.agent.session.append('turn/start', { turn: 1 })
+  assert.equal((await run('erp_native_status', {}, resumed)).value.browserAvailable, true)
+  assert.equal((await run('mcp__playwright-mcp__browser_navigate', { url }, resumed)).isError, false)
+  assert.equal((await run('mcp__playwright-mcp__browser_snapshot', {}, resumed)).isError, false)
+  const reused = await run('erp_native_observation_save', {}, resumed)
+  assert.match(reused.value.text, /Purchasing/)
+  assert.equal(logins, 1)
+  resumed.agent.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+  await resumed.dispose()
 })
 
 test('installed native Cua Driver exposes its catalog, reads permission status without prompting and unloads', { timeout: 30000 }, async t => {
@@ -215,6 +243,7 @@ test('ERP composes host decisions and reports the snapshot support of the active
   const status = await run('erp_native_status')
   assert.equal(status.value.browserProvider, 'stagehand-native')
   assert.equal(status.value.browserSnapshotTool, null)
+  assert.equal(status.value.browserAvailable, false)
   assert.equal(status.value.desktopSnapshotTool, 'cua_driver_native__get_window_state')
   assert.deepEqual(status.value.scope, site.profile.scope)
 

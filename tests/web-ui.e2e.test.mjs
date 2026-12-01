@@ -157,7 +157,10 @@ async function waitTabs(page, host, count, timeout = 12_000) {
   return last
 }
 
-test('DSH web UI executes both explore entries, preserves the draft, and reuses the site tab', { timeout: 240_000 }, async t => {
+test.for([
+  { profile: 'Web with sidebar Browser', preview: true },
+  { profile: 'default Web', preview: false },
+])('$profile opens ERP sessions and shows browser and exploration feedback', { timeout: 240_000 }, async ({ profile, preview }, t) => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-erp-web-'))
   const fixture = await site()
   const children = []
@@ -178,7 +181,7 @@ test('DSH web UI executes both explore entries, preserves the draft, and reuses 
   // The shipped web profile leaves the sidebar Browser disabled. The official opt-in is this profile patch.
   const browserPatch = join(home, 'browser.patch.yml')
   writeFileSync(browserPatch, '- id: ui-sidebar-browser\n  disabled: false\n')
-  const web = serve([bin, '--profile', 'web', '--patch', browserPatch, '--no-open', '--port', '0', '--host', '127.0.0.1'], env)
+  const web = serve([bin, '--profile', 'web', ...(preview ? ['--patch', browserPatch] : []), '--no-open', '--port', '0', '--host', '127.0.0.1'], env)
   children.push(web)
   const url = await waitFor(web, /dsh web: (http:\/\/\S+)/, 90_000)
   assert.match(url, /token=/)
@@ -204,12 +207,18 @@ test('DSH web UI executes both explore entries, preserves the draft, and reuses 
     const office = `${fixture.origin}/office/`
     await addSite(page, suite, 'Suite Local')
     await page.getByText('Suite Local').first().waitFor({ timeout: 20_000 })
-    await page.waitForFunction(() => [...document.querySelectorAll('[contenteditable="true"]')].some(el => (el.innerText || '').includes('/探索')), null, { timeout: 15_000 })
-    const before = await waitTabs(page, '127.0.0.1', 1)
-    if (before.length !== 1) await fail(`expected one site tab after the first open, saw ${JSON.stringify(before)}`)
+    const dock = page.locator('.erp-browser-dock')
+    await dock.getByRole('button', { name: /^(Open sign-in browser|打开登录浏览器)$/ }).click()
+    await dock.getByRole('status').filter({ hasText: /Select a model|选择模型/ }).waitFor()
+    assert.equal(await composerText(page), '')
+    const tabCount = preview ? 1 : 0
+    const before = await waitTabs(page, '127.0.0.1', tabCount)
+    assert.equal(before.length, tabCount, profile)
 
     const firstResult = nextExploreResult(page)
-    await page.locator('[contenteditable="true"]').filter({ hasText: '/探索' }).first().press('Enter')
+    const composer = page.locator('[contenteditable="true"]').first()
+    await composer.fill('/探索')
+    await composer.press('Enter')
     await assertPaused(await firstResult)
 
     const draft = 'Keep this ERP draft'
@@ -219,22 +228,26 @@ test('DSH web UI executes both explore entries, preserves the draft, and reuses 
     const buttonResult = nextExploreResult(page)
     await page.locator('section.erp-assistant').getByRole('button', { name: /^(Start exploring|一键探索)$/ }).click()
     await assertPaused(await buttonResult)
+    await dock.getByRole('status').filter({ hasText: /Exploration is paused|探索已暂停/ }).waitFor()
+    const resumeResult = nextExploreResult(page)
+    await dock.getByRole('button', { name: /^(Continue exploring|继续探索)$/ }).click()
+    await assertPaused(await resumeResult)
     await expect.poll(() => composerText(page)).toBe(draft)
     await shot(page, 'web-explore.png')
-    const afterExplore = await waitTabs(page, '127.0.0.1', 1)
-    if (afterExplore.length !== 1) await fail(`Start exploring opened another tab: ${JSON.stringify(afterExplore)}`)
+    const afterExplore = await waitTabs(page, '127.0.0.1', tabCount)
+    assert.equal(afterExplore.length, tabCount, profile)
 
     await openGuide(page)
     await page.locator('section.erp-assistant li.card').getByRole('button', { name: /^(Open|打开)$/ }).first().click()
-    const afterOpen = await waitTabs(page, '127.0.0.1', 1)
-    if (afterOpen.length !== 1) await fail(`Open stacked another tab: ${JSON.stringify(afterOpen)}`)
+    const afterOpen = await waitTabs(page, '127.0.0.1', tabCount)
+    assert.equal(afterOpen.length, tabCount, profile)
     await shot(page, 'web-tabs.png')
 
     await addSite(page, office, 'Office Local')
     await page.getByText('Office Local').first().waitFor({ timeout: 20_000 })
     await openGuide(page)
     await addSite(page, office, '')
-    const duplicate = page.locator('.erp-explore-hint').filter({ hasText: /already listed|已经在列表里/ })
+    const duplicate = dock.getByRole('status').filter({ hasText: /already listed|已经在列表里/ })
     try { await duplicate.waitFor({ timeout: 12_000 }) }
     catch { await fail('duplicate entry URL did not show the note on the opened site') }
     await page.getByText('Office Local').first().waitFor({ timeout: 10_000 })
