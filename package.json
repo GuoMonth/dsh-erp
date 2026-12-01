@@ -106,6 +106,7 @@
     "@deepseek-ai/dsh-client-ui-commands": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-conversation": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-layout": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-model-selection": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-sidebar-browser": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-sidebar-right": "0.2.2-rc.5",

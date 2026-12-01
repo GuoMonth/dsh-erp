@@ -499,6 +499,12 @@ test('login and explore actions use the exact DSH session without editing the co
   const slash = new Map()
   const calls = []
   const prompts = []
+  let routable = true
+  const binding = {
+    session: {
+      async prompt(content, mode) { prompts.push(['sess-1', content[0].text, mode]); return { ok: true } },
+    },
+  }
   let guide
   let dock
   let mounted = 'sess-1'
@@ -519,12 +525,13 @@ test('login and explore actions use the exact DSH session without editing the co
       if (name === 'uiWorkspace') return { openSession() { mounted = 'sess-1' } }
       if (name === 'sidebarRight') return { openTab() {}, mounted: { getSnapshot: () => mounted, subscribe() { return () => {} } } }
       if (name === 'workspaces') return { async create() { return { workspaceId: 'ws-1', title: site.name, sessionIds: ['sess-1'] } } }
+      if (name === 'modelDirectories') return { directoryFor(id) {
+        assert.equal(id, 'sess-1')
+        return { async load() { return { routable } } }
+      } }
       if (name === 'sessions') return { binding(id) {
         assert.equal(id, 'sess-1')
-        return { session: {
-          projections: { faceOf() { return { getSnapshot: () => ({ next: { provider: 'fixture', model: 'fixture' } }) } } },
-          async prompt(content, mode) { prompts.push([id, content[0].text, mode]); return { ok: true } },
-        } }
+        return binding
       } }
       return undefined
     },
@@ -574,4 +581,8 @@ test('login and explore actions use the exact DSH session without editing the co
     ['sess-1', dict.zh.signInPrompt, 'queue'],
     ['sess-1', dict.zh.snapshotPrompt, 'queue'],
   ])
+  routable = false
+  button(session, '打开登录浏览器').props.onClick()
+  await new Promise(resolve => { setImmediate(resolve) })
+  assert.equal(prompts.length, 2, 'an unavailable model does not queue a turn')
 })

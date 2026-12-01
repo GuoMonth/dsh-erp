@@ -1,11 +1,8 @@
 # Changelog
 
-## Unreleased
-
-- Give ERP conversations explicit Browser Use sign-in, snapshot, and continue actions. The first two run through the active model and DSH's tool approvals. Show exploration feedback beside the composer and allow the workflow in Web profiles with the optional sidebar Browser disabled.
-
 ## 0.1.7
 
+- Give ERP conversations explicit Browser Use sign-in, snapshot, and continue actions. Sign-in and snapshot use the model shown by the DSH picker and follow the host's tool approvals. Show exploration feedback beside the composer and allow the workflow in Web profiles with the optional sidebar Browser disabled.
 - Scope ERP’s native tool approvals and evidence to site-associated conversations. Preserve host denials and cancellations, report supported snapshot tools, and bind window evidence approval to the exact capture.
 - Dispatch Start exploring and the Chinese slash aliases through the DSH host command. A fresh browser snapshot from the same Agent can advance a paused round.
 - Limit ERP sidebar navigation to the on-screen target session and stop an open that was superseded or timed out.
