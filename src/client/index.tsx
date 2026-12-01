@@ -43,6 +43,7 @@ const zh: Record<string, string> = {
   newChat: '新对话',
   newChatHint: '新对话使用同一个站点索引，可能需要在工具浏览器重新登录。',
   exploreHint: '在工具使用的浏览器里登录 ERP，获取快照，再继续 /探索。',
+  previewSignInHint: '右栏预览的登录状态独立。请在「打开登录浏览器」打开的窗口登录。',
   signInBrowser: '打开登录浏览器',
   takeSnapshot: '获取快照',
   continueExplore: '继续探索',
@@ -107,6 +108,7 @@ const en: Record<string, string> = {
   newChat: 'New chat',
   newChatHint: 'A new chat uses the same site index and may need a fresh sign-in in its browser.',
   exploreHint: 'Sign in in the window used by the browser tools, take a snapshot, then continue with /探索.',
+  previewSignInHint: 'The sidebar preview has its own sign-in state. Use Open sign-in browser to sign in.',
   signInBrowser: 'Open sign-in browser',
   takeSnapshot: 'Take snapshot',
   continueExplore: 'Continue exploring',
@@ -318,6 +320,11 @@ function readService(ctx: ClientCtx, name: string): unknown {
   return (ctx.get as (service: string, strict?: boolean) => unknown).call(ctx, name, false)
 }
 
+function canPreviewSite(ctx: ClientCtx): boolean {
+  const tabs = readService(ctx, 'sidebarRightTabs') as Context['sidebarRightTabs'] | undefined
+  return !tabs || tabs.get('browser') !== undefined
+}
+
 async function executeExplore(ctx: ClientCtx, sessionId: SessionId, line: '/explore' | '/explore-update'): Promise<void> {
   const response = await ctx.remote.commands.execute(sessionId, line, [])
   if (!response.ok) throw new Error('ERP_EXPLORE_COMMAND_FAILED', { cause: response.error })
@@ -367,6 +374,7 @@ function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnap
   return <div className="erp-browser-dock">
     {state.previewUnavailable ? <p role="status">{t('browser')}</p> : null}
     {state.note || state.nativeBrowser ? <p role="status">{state.note || t('exploreHint')}</p> : null}
+    {state.nativeBrowser && !state.previewUnavailable && canPreviewSite(ctx) ? <p>{t('previewSignInHint')}</p> : null}
     {state.nativeBrowser ? <div className="erp-browser-actions">
       <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('signInPrompt') }}>{t('signInBrowser')}</Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('snapshotPrompt') }}>{t('takeSnapshot')}</Button>
@@ -500,13 +508,12 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
       const conversation = readService(ctx, 'conversation') as IConversation | undefined
       const hostWorkspaces = workspaces()
       if (!layout || !sessions || !uiWorkspace || !sidebar) throw new Error('ERP_WORKSPACE_UNAVAILABLE')
-      const tabs = readService(ctx, 'sidebarRightTabs') as Context['sidebarRightTabs'] | undefined
       let previewUnavailable = false
       const sessionId = await openErpSite({
         layout, sessions, uiWorkspace, sidebar, ...(conversation ? { conversation } : {}), ...(hostWorkspaces ? { workspaces: hostWorkspaces } : {}),
         bind: async (siteId, sessionId) => { await guideOf(ctx, { op: 'bind', siteId, sessionId }) },
         previewUnavailable: () => { previewUnavailable = true },
-      }, site, { fresh, preview: !tabs || tabs.get('browser') !== undefined,
+      }, site, { fresh, preview: canPreviewSite(ctx),
         ...(follow?.prefill ? { prefill: follow.prefill } : {}) })
       if (nativeBrowser || previewUnavailable || feedback.has(sessionId)) {
         updateFeedback(sessionId, { nativeBrowser, previewUnavailable })

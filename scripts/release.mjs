@@ -96,28 +96,35 @@ async function prepare() {
   const registryState = checkRegistry(await getMetadata(pkg.name), identity, integrity)
   writeFileSync(`${outputDir}/state.json`, JSON.stringify(state, null, 2))
   writeFileSync(`${outputDir}/SHA256SUMS`, `${hash(bytes)}  ${packed.filename}\n`)
-  writeFileSync(`${outputDir}/release-notes.md`, `${pkg.name}@${identity.version}\n\nERP 助手 (English: Adapt ERP) for local DSH ${pkg.devDependencies['@deepseek-ai/dsh']} and Node.js \`${pkg.engines.node}\`. The npm package name stays ${pkg.name}. This release uses the npm \`${identity.npmTag}\` tag. Chinese UI shows ERP 助手. It ships no vendor connector and no knowledge of your site. This is not a universal ERP acceptance claim.\n\nInstall into the desktop profile, then restart the app:\n\n\`\`\`sh\nnpm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add ${pkg.name}@${identity.version}\n\`\`\`\n\nOpen ERP 助手. With no sites, the page is the setup form: a URL and an optional display name. There is no password field. Continue restores the last site that is still listed. The sidebar Browser can preview its entry URL when enabled. Use Open sign-in browser to sign in manually in the tool browser, then take a snapshot and continue exploring. If that site was removed, Continue does not open a different one. Each site keeps its own workspace folder, its own conversation, and its own local index. A conversation that is not bound to a site does not read another site's index.\n\nLater questions read the level summary and one page of evidence before a live observation. Opening a page and every ERP write need a fresh approval. The walk stops at depth 3 and is not an unattended crawl. This release does not continue an exploration queue an older build accepted from the model, and it does not use Deskwork. The primary share is a zip pack. It omits login, cookies, credentials, raw observations, screenshots, field samples, and confirmations. Read the text before sharing it. A Skill directory remains a secondary path.\n\nFor a host that is not the desktop app, use the same command with --profile web.\n\nUpgrade: call erp_storage_backup first, then install this version and restart. npm 0.1.3 is tools only and does not show this desktop entry. Saved knowledge stays on this machine. Test fixtures, benchmark answers, and user knowledge are not in the package.\n\n简体中文：装进桌面 profile 后重启。左侧中文是 ERP 助手，英文是 Adapt ERP，包名仍是 ${pkg.name}。没有站点时只有设置表单：一个网址和一个可选的显示名，没有密码栏。继续会恢复上次仍在列表里的站点和对话。启用右栏浏览器后可以预览站点。点击「打开登录浏览器」，在工具窗口手动登录，然后获取快照并继续探索。每个站点有自己的工作区文件夹、对话和本地索引。分享主路径是 zip 包。之后的问题先读层级摘要和一页证据。打开页面和 ERP 写入各自需要批准。深度停在 3，不是无人值守爬站。不继续旧构建里由模型提交的探索队列，也不使用 Deskwork。升级前先调用 erp_storage_backup。npm 上的 0.1.3 只有工具，没有这个桌面入口。\n\n[English setup](https://github.com/${repository}/blob/${identity.tag}/README.md) · [简体中文](https://github.com/${repository}/blob/${identity.tag}/docs/README.zh-CN.md) · [Configuration and migration](https://github.com/${repository}/blob/${identity.tag}/docs/system-configuration.md) · [Changelog](https://github.com/${repository}/blob/${identity.tag}/CHANGELOG.md)\n\nSource commit: \`${sha}\`. The Action builds and verifies the published package and matching registry/GitHub bytes. Publication does not establish new real ERP, QR/SSO, Windows, or macOS acceptance. See the changelog.\n`)
+  writeFileSync(`${outputDir}/release-notes.md`, `${pkg.name}@${identity.version}\n\nERP 助手 (English: Adapt ERP) for local DSH ${pkg.devDependencies['@deepseek-ai/dsh']} and Node.js \`${pkg.engines.node}\`. The npm package name stays ${pkg.name}. This release uses the npm \`${identity.npmTag}\` tag. Chinese UI shows ERP 助手. It ships no vendor connector and no knowledge of your site. This is not a universal ERP acceptance claim.\n\nInstall into the desktop profile, then restart the app:\n\n\`\`\`sh\nnpm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add ${pkg.name}@${identity.version}\n\`\`\`\n\nOpen ERP 助手. With no sites, the page is the setup form: a URL and an optional display name. There is no password field. Continue restores the last site that is still listed. The sidebar Browser can preview its entry URL when enabled. The preview keeps its own sign-in state. Use Open sign-in browser to sign in manually in the tool browser, then take a snapshot and continue exploring. If that site was removed, Continue does not open a different one. Each site keeps its own workspace folder, its own conversation, and its own local index. A conversation that is not bound to a site does not read another site's index.\n\nLater questions read the level summary and one page of evidence before a live observation. Opening a page and every ERP write need a fresh approval. The walk stops at depth 3 and is not an unattended crawl. This release does not continue an exploration queue an older build accepted from the model, and it does not use Deskwork. The primary share is a zip pack. It omits login, cookies, credentials, raw observations, screenshots, field samples, and confirmations. Read the text before sharing it. A Skill directory remains a secondary path.\n\nFor a host that is not the desktop app, use the same command with --profile web.\n\nUpgrade: call erp_storage_backup first, then install this version and restart. npm 0.1.3 is tools only and does not show this desktop entry. Saved knowledge stays on this machine. Test fixtures, benchmark answers, and user knowledge are not in the package.\n\n简体中文：装进桌面 profile 后重启。左侧中文是 ERP 助手，英文是 Adapt ERP，包名仍是 ${pkg.name}。没有站点时只有设置表单：一个网址和一个可选的显示名，没有密码栏。继续会恢复上次仍在列表里的站点和对话。启用右栏浏览器后可以预览站点。右栏预览有独立的登录状态。点击「打开登录浏览器」，在工具窗口手动登录，然后获取快照并继续探索。每个站点有自己的工作区文件夹、对话和本地索引。分享主路径是 zip 包。之后的问题先读层级摘要和一页证据。打开页面和 ERP 写入各自需要批准。深度停在 3，不是无人值守爬站。不继续旧构建里由模型提交的探索队列，也不使用 Deskwork。升级前先调用 erp_storage_backup。npm 上的 0.1.3 只有工具，没有这个桌面入口。\n\n[English setup](https://github.com/${repository}/blob/${identity.tag}/README.md) · [简体中文](https://github.com/${repository}/blob/${identity.tag}/docs/README.zh-CN.md) · [Configuration and migration](https://github.com/${repository}/blob/${identity.tag}/docs/system-configuration.md) · [Changelog](https://github.com/${repository}/blob/${identity.tag}/CHANGELOG.md)\n\nSource commit: \`${sha}\`. The Action builds and verifies the published package and matching registry/GitHub bytes. Publication does not establish new real ERP, QR/SSO, Windows, or macOS acceptance. See the changelog.\n`)
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tarball=${tarball}\nnpm_tag=${identity.npmTag}\npublish_needed=${registryState.publishNeeded}\npackage_exists=${registryState.packageExists}\n`)
   console.log(JSON.stringify({ ...state, ...registryState }))
 }
 
-async function finish() {
-  const state = JSON.parse(readFileSync(`${outputDir}/state.json`, 'utf8'))
-  let metadata
-  for (let attempt = 0; attempt < 30; attempt++) {
-    metadata = await getMetadata(state.name)
-    if (metadata?.versions?.[state.version] && metadata['dist-tags']?.[state.npmTag] === state.version) break
-    if (attempt < 29) {
-      if (attempt % 6 === 0) console.log('Waiting for npm registry propagation; publication is not repeated.')
-      await delay(5000)
-    }
-  }
-  assert.equal(checkRegistry(metadata, state, state.integrity).publishNeeded, false, 'Published version not visible')
-  const tarballUrl = new URL(metadata.versions[state.version].dist.tarball)
+export async function registryTarballIsReady(metadata, state) {
+  const version = metadata?.versions?.[state.version]
+  if (!version || metadata['dist-tags']?.[state.npmTag] !== state.version) return false
+  checkRegistry(metadata, state, state.integrity)
+  const tarballUrl = new URL(version.dist.tarball)
   assert.equal(tarballUrl.origin, registry)
-  const response = await fetch(tarballUrl, { signal: AbortSignal.timeout(30_000) })
+  const response = await fetch(tarballUrl, {
+    headers: { 'cache-control': 'no-cache' },
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (response.status === 404) return false
   assert.ok(response.ok, `Registry tarball failed: HTTP ${response.status}`)
   assert.equal(`sha512-${hash(Buffer.from(await response.arrayBuffer()), 'sha512', 'base64')}`, state.integrity, 'Downloaded registry bytes mismatch')
+  return true
+}
+
+async function finish() {
+  const state = JSON.parse(readFileSync(`${outputDir}/state.json`, 'utf8'))
+  const deadline = Date.now() + 12 * 60_000
+  for (let attempt = 0; !(await registryTarballIsReady(await getMetadata(state.name), state)); attempt++) {
+    assert.ok(Date.now() < deadline, 'Registry version, tag or tarball is still unavailable')
+    if (attempt % 6 === 0) console.log('Waiting for npm version, tag and tarball to propagate.')
+    await delay(5000)
+  }
   checkGitTag(state, state.sha)
   const releases = JSON.parse(run('gh', ['api', `repos/${repository}/releases`, '--paginate', '--slurp'])).flat()
   const existing = releases.find(release => release.tag_name === state.tag)

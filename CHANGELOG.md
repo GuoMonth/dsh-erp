@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7
+
+- Release the DSH 0.2.2-rc.5 integration to npm `latest`. It includes the site cards, Browser Use sign-in and sharing flow from 0.1.7-rc.1.
+- Explain the separate sign-in state of the sidebar preview beside the conversation controls.
+- Verify the npm version, tag, and downloadable TGZ before publishing the matching GitHub assets.
+
 ## 0.1.7-rc.1
 
 - Publish this preview to the npm `next` tag and mark the GitHub release as a prerelease.

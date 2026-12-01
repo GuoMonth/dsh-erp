@@ -6,7 +6,7 @@
 
 Standard installation inserts the package `@guosheng_047/dsh-erp`. The desktop client attaches to that row. The host entry is the same one exported from `./native`: it reuses DSH tools, Sessions, approvals, attachments and Skills. An existing Browser Use provider is reused; otherwise official Playwright MCP is loaded.
 
-Open the site conversation from Adapt ERP and select a model. Choose **Open sign-in browser**, approve opening the site, and sign in manually in the window Browser Use operates. Choose **Take snapshot** and approve the capture. When the snapshot shows the signed-in site, choose **Continue exploring** to run the host command `/explore`. The right Sidebar Browser can preview the site in its own browser session.
+Open the site conversation from Adapt ERP and select a model. Choose **Open sign-in browser**, approve opening the site, and sign in manually in the window Browser Use operates. Choose **Take snapshot** and approve the capture. When the snapshot shows the signed-in site, choose **Continue exploring** to run the host command `/explore`. The sidebar preview has its own sign-in state and may still show a login page after you sign in in the tool browser.
 
 1. In a single-site profile, call `erp_system_status` to associate the current conversation. Use `erp_native_status` to see its scope, `browserNavigationTool`, and `browserSnapshotTool`. `browserAvailable` reports whether this Session can use the snapshot tool.
 2. Take a snapshot with `browserSnapshotTool`, then immediately run `/explore` to advance the round or call `erp_native_observation_save` to preserve an observation. Evidence belongs to the same Agent, site scope, and active provider. A subsequent native operation invalidates the capture.

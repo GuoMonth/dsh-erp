@@ -241,6 +241,7 @@ test.for([
     await page.locator('section.erp-assistant').getByRole('button', { name: /^(Start exploring|一键探索)$/ }).click()
     await assertPaused(await buttonResult)
     await dock.getByRole('status').filter({ hasText: /Exploration is paused|探索已暂停/ }).waitFor()
+    assert.equal(await dock.getByText(/The sidebar preview has its own sign-in state|右栏预览的登录状态独立/).count(), preview ? 1 : 0)
     const resumeResult = nextExploreResult(page)
     await dock.getByRole('button', { name: /^(Continue exploring|继续探索)$/ }).click()
     await assertPaused(await resumeResult)

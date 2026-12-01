@@ -8,7 +8,7 @@
 
 插件仍然只学习浏览器实际显示过的内容。之后的问题读取一段短的层级摘要和一页证据。ERP 写入要等一次新的批准。插件不带你公司的站点知识。
 
-**ERP 0.1.7-rc.1** 对齐 **DSH 0.2.2-rc.5**，需要 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。Web 和 CLI 检查覆盖 Linux x64。Windows 与 macOS 桌面端仍待验收。`npm run verify` 使用测试模型适配器和 ERP 夹具。
+**ERP 0.1.7** 对齐 **DSH 0.2.2-rc.5**，需要 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。Web 和 CLI 检查覆盖 Linux x64。Windows 与 macOS 桌面端仍待验收。`npm run verify` 使用测试模型适配器和 ERP 夹具。
 
 ## ERP 还没有找得到的工作区时
 
@@ -59,18 +59,18 @@ Adapt ERP 放在 dsh 里做这件事。它按浏览器实际显示的内容建�
 
 装进桌面 profile，然后重启 DeepSeek Harness。左侧导航在中文界面显示 **ERP 助手**，在英文界面显示 **Adapt ERP**。包名是 `@guosheng_047/dsh-erp`。
 
-预览版走 npm 的 `next` 标签。发布后可用下面的命令固定安装该版本。发布前可[构建并安装本仓库的 TGZ](development.md#本地安装包)。
+ERP 0.1.7 发布后可用下面的命令固定安装该版本。从 ERP 0.1.6 升级时，请先将 DSH 更新到 0.2.2-rc.5。发布前可[构建并安装本仓库的 TGZ](development.md#本地安装包)。
 
 已有 DSH，并已配置模型：
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7-rc.1
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
 ```
 
 只有 Node：
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7-rc.1
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
 ```
 
 浏览器提供方会准备 Chromium。Linux 还需要图形会话和 Chromium 系统库。
@@ -80,7 +80,7 @@ npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- d
 不是桌面应用的宿主，把同一条命令里的 profile 换成 `web`：
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7-rc.1
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
 ```
 
 ## 桌面
@@ -91,7 +91,7 @@ npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_
 
 每个站点显示为一张卡。最近打开的站点排在最前面，点击「继续」恢复它的对话。其他站点点「打开」。添加站点时会用显示名建立工作区文件夹并打开对话。启用侧栏浏览器后，DSH 可以预览站点入口，并管理侧栏布局。
 
-「一键探索」和 `/探索` 都在当前对话运行宿主命令 `/explore`。选择模型后，点击「打开登录浏览器」，在打开的窗口手动登录。点击「获取快照」后，再点击「继续探索」。前两步使用当前模型和 DSH 工具审批。`/更新探索` 和 `/explore-update` 会覆盖该站点上一次探索。「继续」沿用该对话的浏览器。「新对话」在同一文件夹里打开另一段对话，可能需要重新登录。连接方式见[原生操作](native-and-sharing.md)。
+「一键探索」和 `/探索` 都在当前对话运行宿主命令 `/explore`。选择模型后，点击「打开登录浏览器」，在打开的窗口手动登录。点击「获取快照」后，再点击「继续探索」。快照读取登录浏览器中的页面。右栏预览有自己的登录状态，仍可能显示登录页。前两步使用当前模型和 DSH 工具审批。`/更新探索` 和 `/explore-update` 会覆盖该站点上一次探索。「继续」沿用该对话的浏览器。「新对话」在同一文件夹里打开另一段对话，可能需要重新登录。连接方式见[原生操作](native-and-sharing.md)。
 
 每个站点都可以「导出分享包」。导入时，先打开目标站点，再回到 ERP 助手，在该站点卡片上点击「选择 .zip 文件」。「编辑」可以改显示名或网址。改名时仍沿用原站点。换成另一个 ERP 会另建索引，现有对话仍关联原站点。「移除」会把站点从列表拿掉，保留本地索引。
 

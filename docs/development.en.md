@@ -34,7 +34,7 @@ Documentation-only changes run `npm run docs:check`. Live-model vision, user mac
 Pack the checkout with `npm pack`. Use a unique tarball path and verify the installed bytes; pnpm may cache a reused path. Install into an isolated DSH profile:
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add /absolute/path/guosheng_047-dsh-erp-0.1.7-rc.1.tgz
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add /absolute/path/guosheng_047-dsh-erp-0.1.7.tgz
 ```
 
 `erp_runtime_status` and `erp_storage_status` report local process and storage health. `erp_model_probe` calls an existing model route and does not approve later business operations. After local validation, publish with the manual [Release Action](npm-publishing.en.md).

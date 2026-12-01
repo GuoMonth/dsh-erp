@@ -32,7 +32,7 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment: npm-release
     env:
       RELEASE_VERSION: ${{ inputs.version }}
