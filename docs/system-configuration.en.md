@@ -6,7 +6,7 @@ Configuration lives in the active DSH profile's `cordis.patch.yml`. See the [qui
 
 ## Website
 
-On the desktop, a site is a bookmark: one URL and an optional display name. A deep link is reduced to the site entry. The stable application root is stored internally, so there is no separate `baseUrl` field. Sign in in the browser on the right. There is no password field.
+On the desktop, a site is a bookmark: one URL and an optional display name. A deep link is reduced to the site entry. The stable application root is stored internally, so there is no separate `baseUrl` field. Open the sign-in browser from the site conversation and sign in manually.
 
 ```yaml
 - id: erp

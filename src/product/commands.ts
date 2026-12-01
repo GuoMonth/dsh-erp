@@ -12,8 +12,8 @@ export const EXPLORE_COMMAND = 'explore'
 export const UPDATE_COMMAND = 'explore-update'
 
 const PAUSED = [
-  '探索已暂停。登录 ERP 后，在当前会话取得新的原生浏览器快照，再运行 /探索。未完成的范围不会标成完成。',
-  'Exploration is paused. Sign in to ERP, take a fresh native browser snapshot in this conversation, then run /explore again. Unfinished scope stays unfinished.',
+  '探索已暂停。在浏览器工具使用的窗口登录 ERP，在当前会话获取快照，再继续探索。',
+  'Exploration is paused. Sign in in the window used by the browser tools, take a snapshot in this conversation, then continue exploring.',
 ].join('\n')
 const STARTED = [
   '探索已开始。覆盖率只算这一轮。',
@@ -67,9 +67,12 @@ export async function runExploreCommand(
     : undefined
   const outcome = await startExplore(new LearningRuntime(client), site.profile.scope, invocation.signal, observation, replace)
   if (outcome.pausedUntilLogin) {
-    const paused = evidence?.kind === 'unsupported-provider'
-      ? `探索已暂停。当前浏览器提供方 ${evidence.provider} 没有 ERP 支持的快照工具。请用 erp_native_status 查看。\nExploration is paused. ${evidence.provider} has no ERP snapshot tool. Check erp_native_status.`
-      : PAUSED
+    let paused = PAUSED
+    if (evidence?.kind === 'unsupported-provider') {
+      paused = `探索已暂停。当前浏览器提供方 ${evidence.provider} 没有 ERP 支持的快照工具。请用 erp_native_status 查看。\nExploration is paused. ${evidence.provider} has no ERP snapshot tool. Check erp_native_status.`
+    } else if (evidence?.kind === 'unavailable-session') {
+      paused = '探索已暂停。这个会话暂时无法使用浏览器工具。如果浏览器已连接到另一个会话，请先释放那个会话，再重新打开本会话。\nExploration is paused. Browser tools are unavailable in this Session. If another Session holds the connection, release it, then reopen this Session.'
+    }
     return { kind: 'success', text: replace ? `${REPLACED}\n${paused}` : paused }
   }
   const text = outcome.complete ? COMPLETE : STARTED

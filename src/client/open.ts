@@ -33,8 +33,6 @@ export interface OpenDeps {
   workspaces?: IWorkspaces
   conversation?: Pick<IConversation, 'input'>
   bind(siteId: string, sessionId: string): Promise<void>
-  /** Called when a first-run draft is prepared, before the composer is shown. */
-  hint?(sessionId: string): void
 }
 
 export interface ListedErpSite {
@@ -52,6 +50,7 @@ export interface WatchDeps {
 
 export interface OpenOptions {
   fresh?: boolean
+  preview?: boolean
   /** Composer draft. Not sent. */
   prefill?: string
 }
@@ -154,15 +153,10 @@ function waitUntilShown(sidebar: ErpSidebar, sessionId: SessionId): Promise<bool
   })
 }
 
-function placeDraft(deps: OpenDeps, sessionId: SessionId, text: string): void {
+function prefillDraft(deps: OpenDeps, sessionId: SessionId, text: string): void {
   const binding = deps.sessions.binding(sessionId)
   if (!binding) return
   deps.conversation?.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'keep' })
-}
-
-function prefillDraft(deps: OpenDeps, sessionId: SessionId, text: string): void {
-  deps.hint?.(sessionId)
-  placeDraft(deps, sessionId, text)
 }
 
 async function focusSession(deps: OpenDeps, site: OpenSite, view: WorkspaceView | undefined, options: OpenOptions | undefined): Promise<SessionId> {
@@ -282,9 +276,10 @@ export async function openErpSite(deps: OpenDeps, site: OpenSite, options?: Open
   const navigation = deps.layout.beginNavigation()
   const view = await ensureWorkspace(deps.workspaces, site.workspaceDir, site.name)
   if (navigation.aborted) throw new Error('ERP_NAVIGATION_SUPERSEDED')
-  widenErpBrowser(deps.layout)
   const sessionId = await focusSession(deps, site, view, options)
   if (!(await waitUntilShown(deps.sidebar, sessionId))) throw new Error('ERP_NAVIGATION_SUPERSEDED')
+  if (options?.preview === false) return sessionId
+  widenErpBrowser(deps.layout)
   let opened = false
   let last: unknown
   for (let attempt = 0; attempt < 40 && !opened; attempt += 1) {

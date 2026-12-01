@@ -16,13 +16,16 @@ import type {} from '@deepseek-ai/dsh-computer-use'
 type SnapshotSource = 'playwright' | 'chrome-devtools' | 'window'
 type ProviderPolicy = {
   readonly toolPrefix: string
+  readonly navigationTool?: string
   readonly evidence?: { readonly tool: string; readonly source: SnapshotSource }
 }
 
 const browserPolicies = new Map<string, ProviderPolicy>([
   ['playwright-mcp', { toolPrefix: 'mcp__playwright-mcp__',
+    navigationTool: 'mcp__playwright-mcp__browser_navigate',
     evidence: { tool: 'mcp__playwright-mcp__browser_snapshot', source: 'playwright' } }],
   ['chrome-devtools-mcp', { toolPrefix: 'mcp__chrome-devtools-mcp__',
+    navigationTool: 'mcp__chrome-devtools-mcp__navigate_page',
     evidence: { tool: 'mcp__chrome-devtools-mcp__take_snapshot', source: 'chrome-devtools' } }],
   ['stagehand-native', { toolPrefix: 'stagehand_' }],
 ])
@@ -39,7 +42,8 @@ type PendingCapture = {
   source: SnapshotSource
 }
 type Capture = Omit<PendingCapture, 'token'> & { id: string; tool: string; text: string; at: number }
-type BrowserEvidence = { kind: 'snapshot'; observation: Observation } | { kind: 'unsupported-provider'; provider: string }
+type BrowserEvidence = { kind: 'snapshot'; observation: Observation }
+  | { kind: 'unsupported-provider' | 'unavailable-session'; provider: string }
 export type TakeBrowserObservation = (agent: Agent, system: SystemProfile) => BrowserEvidence | undefined
 
 function captureObservation(capture: Capture, system: SystemProfile): Observation | undefined {
@@ -136,13 +140,18 @@ export function registerNativeLearning(ctx: Context, storage: StorageClient, sit
     execute: async (_args, exec) => {
       const system = exec.agent && siteOf(exec.agent)
       const { browser, computer, browserPolicy } = activeProviders(ctx)
+      const browserNavigationTool = browserPolicy?.navigationTool ?? null
+      const browserSnapshotTool = browserPolicy?.evidence?.tool ?? null
       return {
         browserProvider: browser ?? null,
         computerProvider: computer ?? null,
-        browserSnapshotTool: browserPolicy?.evidence?.tool ?? null,
+        browserNavigationTool,
+        browserSnapshotTool,
+        browserAvailable: exec.agent !== undefined && browserSnapshotTool !== null
+          && ctx.tools.get(browserSnapshotTool, exec.agent) !== undefined,
         desktopSnapshotTool: computer === computerProviderName ? computerPolicy.evidence.tool : null,
         scope: system?.scope ?? null,
-        note: 'ERP adds approval and collects evidence in site-associated conversations. A null snapshot tool means the active provider has no ERP evidence adapter.',
+        note: 'Use the Browser Use window for sign-in and snapshots. browserAvailable reports whether this Session exposes the supported snapshot tool.',
       }
     },
   }))
@@ -170,6 +179,9 @@ export function registerNativeLearning(ctx: Context, storage: StorageClient, sit
   return (agent, system) => {
     const { browser, browserPolicy } = activeProviders(ctx)
     if (browser && !browserPolicy?.evidence) return { kind: 'unsupported-provider', provider: browser }
+    if (browser && browserPolicy?.evidence && !ctx.tools.get(browserPolicy.evidence.tool, agent)) {
+      return { kind: 'unavailable-session', provider: browser }
+    }
     const capture = freshCapture(agent, system)
     // Window evidence requires the separately confirmed save tool.
     if (!capture || usedForExplore.has(capture) || capture.source === 'window') return undefined
