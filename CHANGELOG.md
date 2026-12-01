@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7
 
 - Scope ERP’s native tool approvals and evidence to site-associated conversations. Preserve host denials and cancellations, report supported snapshot tools, and bind window evidence approval to the exact capture.
 - Dispatch Start exploring and the Chinese slash aliases through the DSH host command. A fresh browser snapshot from the same Agent can advance a paused round.
