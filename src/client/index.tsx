@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
-import type { ModelSelectionProjection } from '@deepseek-ai/dsh-agent/types'
 import type {} from '@deepseek-ai/dsh-commands/remote'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ISessions, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { CommandContribution, CommandUiContract } from '@deepseek-ai/dsh-client-ui-commands/client'
+import type { ModelDirectoryResolver } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { ISidebarRight } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { UiWorkspace } from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { API_CHANNEL, API_ENDPOINT, PRODUCT_ENTRY, PRODUCT_PANEL } from '../product/names.ts'
@@ -362,13 +362,18 @@ function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnap
       updateFeedback(sessionId, { note: t('session') })
       return
     }
-    const model = binding.session.projections.faceOf('modelSelection').getSnapshot() as ModelSelectionProjection | undefined
-    if (!(model?.next ?? model?.lastUsed)) {
-      updateFeedback(sessionId, { note: t('modelRequired') })
-      return
-    }
     setPending(true)
     try {
+      const models = readService(ctx, 'modelDirectories') as ModelDirectoryResolver | undefined
+      const model = await models?.directoryFor(sessionId).load()
+      if (model?.routable === false) {
+        updateFeedback(sessionId, { note: t('modelRequired') })
+        return
+      }
+      if (sessions?.binding(sessionId) !== binding) {
+        updateFeedback(sessionId, { note: t('session') })
+        return
+      }
       const result = await binding.session.prompt([{ type: 'text', text: t(key) }], 'queue')
       const note = result.ok ? '' : t(result.error.code === 'session/model-unavailable' ? 'modelRequired' : 'browserRequestFailed')
       updateFeedback(sessionId, { note })
