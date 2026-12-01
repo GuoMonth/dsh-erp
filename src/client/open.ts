@@ -2,13 +2,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ISessions, SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { IWorkspaces, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-browser/client'
 import type { ISidebarRight } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { UiWorkspace } from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { PRODUCT_PANEL } from '../product/names.ts'
 
 export interface OpenSite {
   id: string
@@ -19,20 +17,18 @@ export interface OpenSite {
   name?: string
 }
 
-/** `ILayout` publishes selection. The controller still holds the column actions. */
-export type LayoutColumns = ILayout & { readonly panels?: { setRightbar(px: number): void } }
-
 export type ErpSidebar = Pick<ISidebarRight, 'openTab' | 'mounted' | 'focus'>
   & Partial<Pick<Context['sidebarRight'], 'tabsIn' | 'tabDomain'>>
 
 export interface OpenDeps {
   sessions: Pick<ISessions, 'binding'>
   uiWorkspace: Pick<UiWorkspace, 'openSession' | 'openWorkspace'>
-  layout: LayoutColumns
+  layout: Pick<ILayout, 'beginNavigation'>
   sidebar: ErpSidebar
   workspaces?: IWorkspaces
   conversation?: Pick<IConversation, 'input'>
   bind(siteId: string, sessionId: string): Promise<void>
+  previewUnavailable?(sessionId: SessionId): void
 }
 
 export interface ListedErpSite {
@@ -43,7 +39,6 @@ export interface ListedErpSite {
 export interface WatchDeps {
   sessions: Pick<ISessions, 'list'>
   sidebar: OpenDeps['sidebar']
-  layout: OpenDeps['layout']
   /** Current bookmarks. `undefined` means the list could not be read and the scan should retry. */
   sites(): readonly ListedErpSite[] | Promise<readonly ListedErpSite[] | undefined> | undefined
 }
@@ -54,12 +49,6 @@ export interface OpenOptions {
   /** Composer draft. Not sent. */
   prefill?: string
 }
-
-/** About 70% of the chat column plus the browser, leaving the left sidebar out. */
-const BROWSER_SHARE = 0.7
-const SIDEBAR_DEFAULT = 280
-const SIDEBAR_AUTO_COLLAPSE = 1024
-let browserWidened = false
 
 /**
  * Register the site folder and name it with the display name.
@@ -74,22 +63,6 @@ export async function ensureWorkspace(workspaces: OpenDeps['workspaces'], worksp
   if (!view || !name || view.title === name) return view
   try { return await workspaces.rename(view.workspaceId, name) }
   catch { return view }
-}
-
-/**
- * The host remembers a dragged width in memory. Set the ERP default once per page
- * so a later drag is not pulled back. The frame itself caps the panel at 70% of
- * the viewport and keeps 400px for the conversation.
- */
-export function widenErpBrowser(layout: OpenDeps['layout']): void {
-  if (browserWidened) return
-  const setRightbar = layout.panels?.setRightbar
-  if (typeof setRightbar !== 'function' || typeof window === 'undefined') return
-  const viewport = window.innerWidth
-  if (!Number.isFinite(viewport) || viewport <= 0) return
-  const sidebar = viewport < SIDEBAR_AUTO_COLLAPSE ? 0 : SIDEBAR_DEFAULT
-  browserWidened = true
-  setRightbar(Math.round(Math.max(0, viewport - sidebar) * BROWSER_SHARE))
 }
 
 /** Compare site entries without the query string. A trailing slash does not make a second page. */
@@ -196,7 +169,7 @@ export function sessionEntry(sites: readonly ListedErpSite[], cwd: string | unde
  * The host has no new-chat plugin hook. `sessions.list` is the catalog, and
  * `sidebar.mounted` is the session on screen. `openTab` only acts on that session,
  * so a new row waits until it is shown. Sessions already listed at startup are left alone.
- * A subagent is not a chat. The 70% width still follows {@link widenErpBrowser}.
+ * A subagent is not a chat.
  */
 export function watchWorkspaceSessions(deps: WatchDeps): () => void {
   const list = deps.sessions.list
@@ -212,7 +185,6 @@ export function watchWorkspaceSessions(deps: WatchDeps): () => void {
     const url = pending.get(current)
     if (!url) return
     pending.delete(current)
-    widenErpBrowser(deps.layout)
     try { revealSiteTab(deps.sidebar, current, url) }
     catch { /* The official browser is not available in this host. */ }
   }
@@ -267,8 +239,7 @@ export function watchWorkspaceSessions(deps: WatchDeps): () => void {
 }
 
 /**
- * Focus this site's conversation, then open its entry URL in the official sidebar Browser.
- * The user signs in there. This function never receives a password.
+ * Focus this site's conversation, then try to preview its entry in the official sidebar Browser.
  * `openWorkspace` attaches the session, so the composer is not left on "Choose a workspace".
  * Continue reopens the bound member. A new chat reuses that folder's blank session.
  */
@@ -279,26 +250,18 @@ export async function openErpSite(deps: OpenDeps, site: OpenSite, options?: Open
   const sessionId = await focusSession(deps, site, view, options)
   if (!(await waitUntilShown(deps.sidebar, sessionId))) throw new Error('ERP_NAVIGATION_SUPERSEDED')
   if (options?.preview === false) return sessionId
-  widenErpBrowser(deps.layout)
-  let opened = false
-  let last: unknown
-  for (let attempt = 0; attempt < 40 && !opened; attempt += 1) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
     try {
       revealSiteTab(deps.sidebar, sessionId, site.entryUrl)
-      opened = true
+      return sessionId
     } catch (error) {
-      last = error
       const message = error instanceof Error ? error.message : String(error)
       if (message === 'ERP_NAVIGATION_SUPERSEDED') throw error
       if (!message.includes('no session surface is mounted')) break
       await new Promise(resolve => { setTimeout(resolve, 100) })
     }
   }
-  if (!opened) {
-    const detail = last instanceof Error ? last.message : ''
-    assertShown(deps.sidebar, sessionId)
-    deps.layout.selectPanel(brandString<MainPanelId>(PRODUCT_PANEL))
-    throw new Error(detail.startsWith('ERP_') ? detail : 'ERP_BROWSER_UNAVAILABLE')
-  }
+  assertShown(deps.sidebar, sessionId)
+  deps.previewUnavailable?.(sessionId)
   return sessionId
 }

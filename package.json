@@ -102,7 +102,6 @@
     "@deepseek-ai/dsh-agent-loop": "0.2.2-rc.5",
     "@deepseek-ai/dsh-api-session-controller": "0.2.2-rc.5",
     "@deepseek-ai/dsh-api-workspace-controller": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-brand": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-commands": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-conversation": "0.2.2-rc.5",
     "@deepseek-ai/dsh-client-ui-layout": "0.2.2-rc.5",

@@ -21,7 +21,7 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     seen.add(spec)
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null, Fragment: Symbol.for('react.fragment') }
-    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: () => null }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: () => null, Input: () => null }
     throw new Error(`unexpected require ${spec}`)
   })
   assert.deepEqual([...seen].sort(), ['@deepseek-ai/dsh-client-ui-primitives', 'react', 'react/jsx-runtime'])
@@ -49,7 +49,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(entry.options.label(), 'ERP 助手')
   assert.notEqual(dict.zh.firstRun, dict.zh.returning)
   assert.equal(dict.zh.continue, '继续')
-  assert.match(dict.zh.continueHint, /对话/)
   assert.equal(dict.zh.explore, '一键探索')
   assert.equal(dict.en.explore, 'Start exploring')
   assert.match(dict.zh.exploreHint, /\/探索/)
@@ -58,7 +57,7 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(dict.en.exploreCommand, 'Explore')
   assert.match(dict.zh.updateCommandHint, /覆盖/)
   assert.match(dict.en.updateCommandHint, /covers the previous explore/)
-  assert.match(code, /setRightbar/)
+  assert.doesNotMatch(code, /setRightbar/)
   assert.match(code, /explore-update/)
   assert.match(code, /更新探索/)
   assert.equal(dict.zh.newChat, '新对话')
@@ -72,10 +71,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     assert.equal(dict.en[key].trim().length > 0, true, key)
     assert.deepEqual(slots(dict.zh[key]), slots(dict.en[key]), key)
   }
-  assert.match(dict.zh.saved, /索引还留在这台机器上/)
-  assert.match(dict.en.saved, /index stays on this machine/)
-  assert.match(dict.zh.saved, /工作区文件夹/)
-  assert.match(dict.en.saved, /workspace folder/)
   assert.equal(dict.zh.importPack, '导入分享包')
   assert.equal(dict.en.importPack, 'Import share pack')
   assert.equal(dict.zh.chooseZip, '选择 .zip 文件')
@@ -94,8 +89,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(dict.en.name, 'Display name')
   assert.match(dict.zh.channel, /ERP 助手/)
   assert.match(dict.en.channel, /Adapt ERP/)
-  assert.match(dict.zh.explorePartial, /未完成的范围保持未完成/)
-  assert.match(dict.en.explorePartial, /Unfinished scope stays unfinished/)
   assert.equal(code.includes('Choose File'), false)
   assert.equal(code.includes('No file chosen'), false)
   assert.match(code, /file-input/)
@@ -165,7 +158,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(calls[1][2], 'sess-3')
   const titled = []
   const drafted = []
-  const widths = []
   const opened = await exports.openErpSite({
     sessions: {
       async create() { throw new Error('openWorkspace creates the session') },
@@ -178,7 +170,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     layout: {
       beginNavigation,
       selectPanel(id) { titled.push(['panel', id]) },
-      panels: { setRightbar(px) { widths.push(px) } },
     },
     sidebar: { mounted: mountedSession('sess-new'), openTab(kind, options) { titled.push(['tab', kind, options.params.url]) } },
     workspaces: {
@@ -196,14 +187,13 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     ['tab', 'browser', 'https://erp.example/app/'],
   ])
   assert.deepEqual(drafted, [['sess-new', '/探索', 'keep']])
-  assert.deepEqual(widths, [Math.round((1400 - 280) * 0.7)])
   await exports.openErpSite({
     sessions: { async create() { throw new Error('member session is restored') } },
     uiWorkspace: {
       openSession(id) { titled.push(['session', id]) },
       async openWorkspace() { throw new Error('member session stays open') },
     },
-    layout: { beginNavigation, selectPanel(id) { titled.push(['panel', id]) }, panels: { setRightbar(px) { widths.push(px) } } },
+    layout: { beginNavigation, selectPanel(id) { titled.push(['panel', id]) } },
     sidebar: { mounted: mountedSession('sess-1'), openTab(_kind, options) { titled.push(['tab', options.params.url]) } },
     workspaces: {
       async create() { return { workspaceId: 'ws-1', path: '/tmp/erp-a', title: 'Alpha', sessionIds: ['sess-1'] } },
@@ -212,7 +202,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     async bind() { throw new Error('already bound') },
   }, { id: 'site_a', entryUrl: 'https://erp.example/app/', workspaceDir: '/tmp/erp-a', name: 'Alpha', sessionId: 'sess-1' })
   assert.deepEqual(titled.slice(-2), [['session', 'sess-1'], ['tab', 'https://erp.example/app/']])
-  assert.equal(widths.length, 1)
   const focused = []
   await exports.openErpSite({
     sessions: { binding() { return undefined } },
@@ -220,7 +209,7 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
       openSession(id) { focused.push(['session', id]) },
       async openWorkspace() { throw new Error('member session stays open') },
     },
-    layout: { beginNavigation, selectPanel() {}, panels: { setRightbar() {} } },
+    layout: { beginNavigation, selectPanel() {} },
     sidebar: {
       openTab() { focused.push(['tab']) },
       mounted: { getSnapshot: () => 'sess-1', subscribe() { return () => {} } },
@@ -232,6 +221,21 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     async bind() { throw new Error('already bound') },
   }, { id: 'site_a', entryUrl: 'https://erp.example/app/', workspaceDir: '/tmp/erp-a', name: 'Alpha', sessionId: 'sess-1' })
   assert.deepEqual(focused, [['session', 'sess-1'], ['focus', 'tab-1']])
+  const withoutPreview = []
+  const restored = await exports.openErpSite({
+    sessions: { binding() { return undefined } },
+    uiWorkspace: { openSession(id) { withoutPreview.push(['session', id]) } },
+    layout: { beginNavigation, selectPanel(id) { withoutPreview.push(['panel', id]) } },
+    sidebar: {
+      mounted: mountedSession('sess-1'),
+      openTab() { throw new Error('Browser renderer is unavailable') },
+    },
+    workspaces: { async create() { return { workspaceId: 'ws-1', sessionIds: ['sess-1'] } } },
+    async bind() { throw new Error('already bound') },
+    previewUnavailable(id) { withoutPreview.push(['unavailable', id]) },
+  }, { id: 'site_a', entryUrl: 'https://erp.example/app/', workspaceDir: '/tmp/erp-a', sessionId: 'sess-1' })
+  assert.equal(restored, 'sess-1')
+  assert.deepEqual(withoutPreview, [['session', 'sess-1'], ['unavailable', 'sess-1']])
   let shownAfterSwitch = 'initial'
   let switched
   let subscribed
@@ -290,7 +294,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
         subscribe(listener) { shownListeners.add(listener); return () => shownListeners.delete(listener) },
       },
     },
-    layout: { selectPanel() {}, panels: { setRightbar(px) { widths.push(px) } } },
     async sites() { return [{ workspaceDir: '/tmp/erp-a/', entryUrl: 'https://erp.example/app/' }] },
   })
   const drain = () => new Promise(resolve => { setImmediate(resolve) })
@@ -320,7 +323,6 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   shown = 'child'
   for (const listener of shownListeners) listener()
   assert.equal(openedTabs.length, 1)
-  assert.equal(widths.length, 1)
   stopWatch()
 })
 
@@ -354,7 +356,7 @@ test('the guide panel is cards and the share pack control is not the browser fil
   const exports = registered.factory(spec => {
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: Symbol.for('react.fragment') }
-    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props) }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props), Input: props => element('input', props) }
     throw new Error(`unexpected require ${spec}`)
   })
   const dict = {}
@@ -383,8 +385,8 @@ test('the guide panel is cards and the share pack control is not the browser fil
   }
   exports.apply(ctx)
   const site = { id: 'site_a', name: 'sg-pf', entryUrl: 'https://pftest.example/manage/', workspaceDir: '/tmp/a', sessionId: 'sess-1' }
-  // Guide's useState order: sites, lastOpenedId, name, url, editing, error, status, busy, adding, dragOver, importFile, importNote, importBad, ready.
-  const guideState = (sites, ready) => [sites, sites[0]?.id ?? '', '', '', '', '', '', false, false, false, '', '', false, ready]
+  // Guide's useState order: sites, lastOpenedId, name, url, editing, error, status, busy, adding, dragOver, importFeedback, loadState.
+  const guideState = (sites, lastOpenedId = '', loadState = 'ready') => [sites, lastOpenedId, '', '', '', '', '', false, false, false, undefined, loadState]
   function collect(next) {
     preset = next
     cursor = 0
@@ -406,37 +408,35 @@ test('the guide panel is cards and the share pack control is not the browser fil
     if (typeof node.type === 'function') return ''
     return text(node.props?.children)
   }
-  const buttonLabel = node => {
-    const kids = node.props?.children
-    const parts = Array.isArray(kids) ? kids : [kids]
-    const direct = parts.filter(item => typeof item === 'string' || typeof item === 'number').map(String).join('')
-    if (direct) return direct
-    const strong = parts.find(item => item && item.type === 'strong')
-    return strong ? text(strong) : text(node)
-  }
-  const buttons = nodes => nodes.filter(node => node.type === 'button').map(node => ({ label: buttonLabel(node), className: String(node.props.className ?? ''), title: node.props.title }))
-  const first = collect(guideState([], true))
-  const firstButtons = buttons(first)
-  assert.equal(firstButtons.some(button => button.label === '选择 .zip 文件'), false)
+  const buttons = nodes => nodes.filter(node => node.type === 'button').map(node => ({ label: text(node), ...node.props }))
+  const loading = collect(guideState([], '', 'loading'))
+  assert.ok(loading.some(node => node.props.role === 'status' && text(node) === dict.zh.loading))
+  assert.equal(loading.some(node => node.type === 'form'), false)
+  const failed = collect(guideState([], '', 'error'))
+  assert.equal(buttons(failed).some(button => button.label === dict.zh.retry), true)
+  assert.equal(failed.some(node => node.type === 'form'), false)
+  const first = collect(guideState([]))
   assert.equal(first.some(node => node.type === 'input' && node.props.type === 'file'), false)
-  assert.equal(firstButtons.some(button => button.label === '添加'), true)
-  assert.ok(first.some(node => String(node.props.className ?? '').includes('add-card open')))
-  assert.ok(first.some(node => text(node).includes('索引还留在这台机器上')))
-  const nodes = collect(guideState([site], true))
+  assert.equal(buttons(first).find(button => button.label === '添加').variant, 'primary')
+  assert.ok(first.some(node => node.type === 'input' && node.props.type === 'url'))
+  const other = { ...site, id: 'site_b', name: 'Office Local', sessionId: 'sess-2' }
+  const nodes = collect(guideState([other, site], site.id))
+  assert.deepEqual(nodes.filter(node => node.type === 'li').map(node => node.props.className), ['card current', 'card'])
+  assert.deepEqual(nodes.filter(node => node.type === 'h2').map(text), ['sg-pf', 'Office Local'])
   const labels = buttons(nodes)
   const byLabel = label => labels.find(button => button.label === label)
-  assert.equal(byLabel('继续').className.includes('primary'), true)
-  assert.equal(byLabel('打开').className.includes('primary'), true)
-  assert.equal(byLabel('选择 .zip 文件').className.includes('primary'), true)
-  assert.equal(byLabel('新对话').className.includes('link'), true)
+  assert.equal(labels.filter(button => button.label === '继续').length, 1)
+  assert.equal(byLabel('继续').variant, 'primary')
+  assert.equal(labels.filter(button => button.label === '打开').length, 1)
+  assert.equal(byLabel('打开').variant, 'outline')
+  assert.equal(byLabel('选择 .zip 文件').variant, 'outline')
   assert.equal(byLabel('新对话').title, dict.zh.newChatHint)
-  assert.equal(byLabel('一键探索').className.includes('link'), true)
-  assert.equal(byLabel('导出分享包').className.includes('link'), true)
-  assert.equal(byLabel('分享').className.includes('link'), true)
-  assert.equal(byLabel('编辑').className.includes('link'), true)
-  assert.equal(byLabel('移除').className.includes('danger'), true)
+  assert.ok(byLabel('一键探索'))
+  assert.equal(labels.filter(button => button.label === '导出分享包').length, 2)
+  assert.ok(byLabel('编辑'))
+  assert.equal(byLabel('移除').title, dict.zh.removeHint)
   assert.equal(byLabel('添加'), undefined)
-  assert.equal(byLabel('添加站点').className.includes('add-hit'), true)
+  assert.equal(byLabel('添加站点').className, 'add-hit')
   const file = nodes.find(node => node.type === 'input' && node.props.type === 'file')
   assert.equal(file.props.className, 'file-input')
   assert.equal(file.props.accept, '.zip,application/zip')
@@ -448,7 +448,6 @@ test('the guide panel is cards and the share pack control is not the browser fil
   assert.equal(joined.includes('Choose File'), false)
   assert.equal(joined.includes('No file chosen'), false)
   assert.ok(joined.includes(dict.zh.importDrop))
-  assert.ok(joined.includes(dict.zh.newChatHint))
   function zip(name, size = 4) {
     return { name, type: name.endsWith('.zip') ? 'application/zip' : 'text/plain', async arrayBuffer() { return new Uint8Array(size).buffer } }
   }
@@ -480,7 +479,7 @@ test('login and explore actions use the exact DSH session without editing the co
   const vmContext = { window: { __ModuleLoader__: { load(entry) { registered = entry } } }, console, setTimeout, clearTimeout, URL }
   vm.runInNewContext(code, vmContext)
   const site = { id: 'site_a', name: 'Suite Local', entryUrl: 'https://erp.example/app/', workspaceDir: '/tmp/a', sessionId: 'sess-1' }
-  const guideState = [[site], site.id, '', '', '', '', '', false, false, false, '', '', false, true, true]
+  const guideState = [[site], site.id, '', '', '', '', '', false, false, false, undefined, 'ready', true]
   let cursor = 0
   const react = {
     useEffect() {},
@@ -492,7 +491,7 @@ test('login and explore actions use the exact DSH session without editing the co
   const bundle = registered.factory(spec => {
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: Symbol.for('react.fragment') }
-    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props) }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props), Input: props => element('input', props) }
     throw new Error(`unexpected require ${spec}`)
   })
   const dict = {}

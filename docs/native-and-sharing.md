@@ -23,7 +23,7 @@ ERP 为已关联站点会话内的 Playwright MCP、Chrome DevTools MCP、Stageh
 
 ## 分享包
 
-主分享是 `erp_share_export` 写出的 zip。在桌面上，对一个站点选择「分享」，会下载同一份包。先看过自由文本再发出去。插件不会上传。
+主分享是 `erp_share_export` 写出的 zip。在桌面上，在站点卡片上选择「导出分享包」，会下载同一份包。先看过自由文本再发出去。插件不会上传。
 
 ```text
 erp-share-pack.zip
@@ -35,7 +35,7 @@ erp-share-pack.zip
 
 ## 导入分享包
 
-在桌面上选择本机 zip，或让 `erp_share_import` 读取绝对路径。导入前会请求一次确认。记录标为 `interpreted` 和 `needs-review`，并改绑到接收方自己的 scope。不执行包内代码，不授予登录或写入权限。
+在桌面上先打开目标站点，回到 ERP 助手后在该卡片上选择本机 zip。也可以让 `erp_share_import` 读取绝对路径，并在工具提示时确认。记录标为 `interpreted` 和 `needs-review`，并改绑到接收方自己的 scope。不执行包内代码，不授予登录或写入权限。
 
 读者接受 `schemaVersion` 1。未知键忽略。未知 `kind` 跳过并给出警告，其余记录继续导入。更高的 `schemaVersion` 或无法识别的 `format` 整包拒绝，不写入一部分。相同内容再次导入保留本地修正。
 
