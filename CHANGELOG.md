@@ -1,11 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.7-rc.1
 
+- Publish this preview to the npm `next` tag and mark the GitHub release as a prerelease.
 - Show one card per ERP site, with the most recent conversation first. Use DSH controls and sidebar sizing, wrap controls in narrow panels, and keep share-pack feedback on its destination site.
-
-## 0.1.7
-
 - Give ERP conversations explicit Browser Use sign-in, snapshot, and continue actions. Sign-in and snapshot use the model shown by the DSH picker and follow the host's tool approvals. Show exploration feedback beside the composer and allow the workflow in Web profiles with the optional sidebar Browser disabled.
 - Scope ERP’s native tool approvals and evidence to site-associated conversations. Preserve host denials and cancellations, report supported snapshot tools, and bind window evidence approval to the exact capture.
 - Dispatch Start exploring and the Chinese slash aliases through the DSH host command. A fresh browser snapshot from the same Agent can advance a paused round.

@@ -34,7 +34,7 @@ ERP_CUA_DESKTOP_E2E=1 xvfb-run -a -s '-screen 0 1920x1080x24' npm test -- tests/
 先用 `npm pack` 打包当前源码。使用唯一 TGZ 路径并核对安装字节，pnpm 可能缓存复用的路径。在隔离的 DSH profile 中安装：
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add /absolute/path/guosheng_047-dsh-erp-0.1.7.tgz
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add /absolute/path/guosheng_047-dsh-erp-0.1.7-rc.1.tgz
 ```
 
 `erp_runtime_status` 与 `erp_storage_status` 检查本地进程和存储。`erp_model_probe` 调用已有模型路由，不批准后续业务操作。完成本地验证后，通过手动 [Release Action](npm-publishing.md) 发布。

@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs'
 import { releaseIdentity, checkRegistry } from '../scripts/release.mjs'
 
 const source = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-const pkg = { ...source, version: '1.2.3-alpha.1' }
+const pkg = { ...source, version: '1.2.3-alpha.1', publishConfig: { ...source.publishConfig, tag: 'latest' } }
 
-test('release requires latest and refuses wrong branch, package and requested version', () => {
+test('release accepts latest and refuses wrong branch, package, version and unknown tag', () => {
   const identity = releaseIdentity(pkg, pkg.version, 'refs/heads/main')
   assert.equal(identity.npmTag, 'latest')
   assert.equal(identity.prerelease, true)
@@ -16,12 +16,28 @@ test('release requires latest and refuses wrong branch, package and requested ve
   assert.throws(() => releaseIdentity({ ...pkg, publishConfig: { ...pkg.publishConfig, tag: 'alpha' } }, pkg.version, 'refs/heads/main'))
 })
 
-test('all supported release stages update latest while GitHub keeps preview status', () => {
+test('supported release stages retain GitHub prerelease status and can publish to latest', () => {
   for (const version of ['1.2.3-alpha.10', '1.2.3-beta.2', '1.2.3-rc.1', '1.2.3']) {
     const identity = releaseIdentity({ ...pkg, version }, version, 'refs/heads/main')
     assert.equal(identity.npmTag, 'latest')
     assert.equal(identity.prerelease, version.includes('-'))
   }
+})
+
+test('next is opt-in for prereleases and has its own rollback and retry checks', () => {
+  const preview = { ...pkg, version: '1.2.3-rc.2', publishConfig: { ...pkg.publishConfig, tag: 'next' } }
+  const identity = releaseIdentity(preview, preview.version, 'refs/heads/main')
+  assert.deepEqual(identity, { version: preview.version, npmTag: 'next', tag: 'v1.2.3-rc.2', prerelease: true })
+  assert.throws(() => releaseIdentity({ ...preview, version: '1.2.3' }, '1.2.3', 'refs/heads/main'), /next for an explicit prerelease/)
+  const integrity = 'sha512-example'
+  const tags = { latest: '1.2.3', next: '1.2.3-rc.1' }
+  assert.equal(checkRegistry({ versions: {}, 'dist-tags': tags }, identity, integrity).publishNeeded, true)
+  assert.throws(() => checkRegistry({ versions: {}, 'dist-tags': { ...tags, next: '1.2.3-rc.3' } }, identity, integrity), /move next backwards/)
+  const versions = { [preview.version]: { dist: { integrity } } }
+  assert.throws(() => checkRegistry({ versions, 'dist-tags': tags }, identity, integrity), /current dist-tag/)
+  const published = { versions, 'dist-tags': { ...tags, next: preview.version } }
+  assert.equal(checkRegistry(published, identity, integrity).publishNeeded, false)
+  assert.throws(() => checkRegistry(published, identity, 'sha512-other'), /different bytes/)
 })
 
 test('release distinguishes missing package, new version and exact retry; refuses different bytes or tag rollback', () => {

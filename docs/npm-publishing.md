@@ -2,7 +2,7 @@
 
 [English](npm-publishing.en.md) · [指南目录](index.zh-CN.md)
 
-包名为 `@guosheng_047/dsh-erp`。所有版本发布到 npm `latest`；Alpha/Beta/RC 在 GitHub 保留预发布标记。无 scope 的 `dsh-erp` 属于其他项目。
+包名为 `@guosheng_047/dsh-erp`。常规发布使用 npm `latest`。Alpha/Beta/RC 可以通过 `publishConfig.tag: next` 进入预览通道，GitHub 将这些版本标为预发布。无 scope 的 `dsh-erp` 属于其他项目。
 
 ## 发布
 
@@ -15,7 +15,7 @@ Action 仅手动触发，负责构建和产物检查；行为由本地测试验�
 
 ## 重试
 
-工作流拒绝 `latest` 倒退、同版本不同字节、源码 tag 或附件冲突。部分成功后从原提交、原产物重试，不以同版本发布修改后的内容。registry 传播最多等待约 2.5 分钟，不重复发布。
+工作流拒绝目标标签倒退、同版本不同字节、源码 tag 或附件冲突。部分成功后从原提交、原产物重试，不以同版本发布修改后的内容。registry 传播最多等待约 2.5 分钟，不重复发布。
 
 ## Trusted Publisher
 
