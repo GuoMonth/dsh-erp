@@ -6,7 +6,7 @@
 
 标准安装写入的是包 `@guosheng_047/dsh-erp`。桌面客户端挂在这一行上。宿主入口与 `./native` 导出的是同一个：复用 DSH 工具、会话、审批、附件和 Skill。已有 Browser Use 提供方时直接复用，否则加载官方 Playwright MCP。
 
-从 ERP 助手打开站点会话并选择模型。点击「打开登录浏览器」，批准打开站点后，在 Browser Use 使用的窗口手动登录。然后点击「获取快照」并批准。当前会话取得站点内的登录后快照后，点击「继续探索」运行宿主命令 `/explore`。右侧 Browser 可以同时预览站点，它有自己的浏览器会话。
+从 ERP 助手打开站点会话并选择模型。点击「打开登录浏览器」，批准打开站点后，在 Browser Use 使用的窗口手动登录。然后点击「获取快照」并批准。当前会话取得站点内的登录后快照后，点击「继续探索」运行宿主命令 `/explore`。右栏预览有自己的登录状态。即使已在工具浏览器登录，右栏仍可能显示登录页。
 
 1. 单站点 profile 也可在当前会话调用 `erp_system_status` 建立关联。用 `erp_native_status` 查看作用域、`browserNavigationTool` 和 `browserSnapshotTool`。`browserAvailable` 表示当前会话是否可以使用快照工具。
 2. 使用 `browserSnapshotTool` 获取快照，随即可用 `/explore` 推进探索，或调用 `erp_native_observation_save` 保存观察。证据只来自同一 Agent、同一站点作用域和当前提供方。后续原生操作会使旧快照失效。

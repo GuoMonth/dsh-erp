@@ -1,7 +1,8 @@
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { releaseIdentity, checkRegistry } from '../scripts/release.mjs'
+import { releaseIdentity, checkRegistry, registryTarballIsReady } from '../scripts/release.mjs'
 
 const source = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const pkg = { ...source, version: '1.2.3-alpha.1', publishConfig: { ...source.publishConfig, tag: 'latest' } }
@@ -68,5 +69,28 @@ test('new publications cannot roll latest backwards; version components and prev
     const check = () => checkRegistry({ versions: {}, 'dist-tags': { latest } }, identity, 'sha512-example')
     if (allowed) assert.equal(check().publishNeeded, true, `${latest} -> ${next}`)
     else assert.throws(check, /backwards/, `${latest} -> ${next}`)
+  }
+})
+
+test('registry verification waits for the tarball after metadata appears and rejects different bytes', async () => {
+  const version = '0.1.7'
+  const bytes = Buffer.from('published package')
+  const integrity = `sha512-${createHash('sha512').update(bytes).digest('base64')}`
+  const tarball = 'https://registry.npmjs.org/@guosheng_047/dsh-erp/-/dsh-erp-0.1.7.tgz'
+  const state = { ...releaseIdentity({ ...pkg, version }, version, 'refs/heads/main'), integrity }
+  const metadata = { versions: { [version]: { dist: { integrity, tarball } } }, 'dist-tags': { latest: version } }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(new Response(bytes))
+    .mockResolvedValueOnce(new Response('different package'))
+  vi.stubGlobal('fetch', fetch)
+  try {
+    assert.equal(await registryTarballIsReady(null, state), false)
+    assert.equal(fetch.mock.calls.length, 0)
+    assert.equal(await registryTarballIsReady(metadata, state), false)
+    assert.equal(await registryTarballIsReady(metadata, state), true)
+    await assert.rejects(registryTarballIsReady(metadata, state), /Downloaded registry bytes mismatch/)
+  } finally {
+    vi.unstubAllGlobals()
   }
 })

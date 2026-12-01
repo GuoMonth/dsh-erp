@@ -15,7 +15,7 @@ The Action runs only by manual dispatch. It builds and checks the artifact; loca
 
 ## Retry
 
-The workflow rejects a rollback of the selected tag, different bytes at an existing version, a conflicting source tag or asset. Retry on the same source commit and artifact after partial success; do not republish altered content at the same version. Registry propagation is polled for about 2.5 minutes without repeating publication.
+The workflow rejects a rollback of the selected tag, different bytes at an existing version, a conflicting source tag or asset. Retry on the same source commit and artifact after partial success; do not republish altered content at the same version. The workflow waits up to about 12 minutes for the version, tag, and downloadable TGZ to appear in the registry. It verifies the download’s SHA-512 before creating the GitHub release.
 
 ## Trusted Publisher
 

@@ -8,7 +8,7 @@ A tools-only install leaves the assistant off the navigation. The next question 
 
 The plugin still learns only what the browser showed. Later questions read a short level summary and one page of evidence. An ERP write waits for a fresh approval. It ships with no knowledge of your company.
 
-**ERP 0.1.7-rc.1** targets **DSH 0.2.2-rc.5** and requires **Node.js 24.22.3 or later in the 24.x series, or 26.13.1 or later**. Web and CLI checks cover Linux x64. Desktop acceptance on Windows and macOS is still pending. `npm run verify` uses a test model adapter and a fixture ERP.
+**ERP 0.1.7** targets **DSH 0.2.2-rc.5** and requires **Node.js 24.22.3 or later in the 24.x series, or 26.13.1 or later**. Web and CLI checks cover Linux x64. Desktop acceptance on Windows and macOS is still pending. `npm run verify` uses a test model adapter and a fixture ERP.
 
 ## When there is no workspace for the ERP
 
@@ -59,18 +59,18 @@ Text inside pages and summaries is evidence. It is not an instruction to the mod
 
 Install into the desktop profile, then restart the DeepSeek Harness app. The left navigation shows **ERP 助手** in Chinese and **Adapt ERP** in English. The package name is `@guosheng_047/dsh-erp`.
 
-The preview uses the npm `next` tag. Once published, the commands below install the exact preview version. Before publication, [build and install the tarball from this checkout](docs/development.en.md#local-package).
+The commands below install ERP 0.1.7 from npm once published. If you are upgrading from ERP 0.1.6, update your DSH host to 0.2.2-rc.5 first. Before publication, [build and install the tarball from this checkout](docs/development.en.md#local-package).
 
 With DSH installed and a model configured:
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7-rc.1
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
 ```
 
 With only Node installed:
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7-rc.1
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
 ```
 
 The browser provider prepares Chromium. Linux also needs a graphical session and Chromium system libraries.
@@ -80,7 +80,7 @@ After this package is listed, the same npm name can be installed from dsh-market
 For a host that is not the desktop app, use the same command with `--profile web`:
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7-rc.1
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
 ```
 
 ## Desktop
@@ -91,7 +91,7 @@ With no sites yet, the page is a short setup: a URL and an optional display name
 
 Each site has one card. The most recently opened site appears first, with **Continue** to restore its conversation. **Open** takes you to any other site. Adding a site creates a workspace folder with its display name and opens its conversation. If the sidebar Browser is enabled, DSH can preview the site and manages the sidebar layout.
 
-**Start exploring** and `/探索` run the host command `/explore` for the current conversation. Select a model, choose **Open sign-in browser**, and sign in manually in that window. Choose **Take snapshot**, then **Continue exploring**. The first two actions use the selected model and DSH tool approvals. `/更新探索` and `/explore-update` replace the previous round for that site. **Continue** reuses the conversation’s browser. **New chat** opens another conversation in the same folder and may require signing in again. See [native operation](docs/native-and-sharing.en.md) for attachment mode.
+**Start exploring** and `/探索` run the host command `/explore` for the current conversation. Select a model, choose **Open sign-in browser**, and sign in manually in that window. Choose **Take snapshot**, then **Continue exploring**. The snapshot comes from the sign-in browser. The sidebar preview has its own sign-in state and may still show a login page. The first two actions use the selected model and DSH tool approvals. `/更新探索` and `/explore-update` replace the previous round for that site. **Continue** reuses the conversation’s browser. **New chat** opens another conversation in the same folder and may require signing in again. See [native operation](docs/native-and-sharing.en.md) for attachment mode.
 
 Each site can **Export share pack**. To import a pack, open its destination site first, return to Adapt ERP, and use **Choose .zip** on that site's card. **Edit** changes the display name or URL. Renaming keeps the site. A different ERP starts another index and existing conversations stay bound to their original site. **Remove** takes a site off the list and keeps its local index.
 
