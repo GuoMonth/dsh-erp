@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Adapt ERP releases",
+    "zh": "ERP 助手发布"
+  },
+  "plugins": [
+    {
+      "name": "@guosheng_047/dsh-erp",
+      "title": {
+        "en": "Adapt ERP",
+        "zh": "ERP 助手"
+      },
+      "description": {
+        "en": "An ERP workspace with per-site conversations, browser-assisted exploration, and a private local index.",
+        "zh": "在独立站点对话中使用工具浏览器探索 ERP，并建立私有本地索引。"
+      },
+      "author": "GuoMonth",
+      "keywords": [
+        "erp",
+        "采购",
+        "库存"
+      ],
+      "homepage": "https://github.com/GuoMonth/dsh-erp",
+      "repository": {
+        "url": "https://github.com/GuoMonth/dsh-erp"
+      },
+      "versions": [
+        {
+          "version": "0.1.7",
+          "publishTimestamp": 1796118176,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "0.2.2-rc.5"
+          }
+        }
+      ]
+    }
+  ]
+}
