@@ -13,6 +13,12 @@
 
 Action 仅手动触发，负责构建和产物检查；行为由本地测试验证。发布包排除测试夹具、验收答案、数据库、观察和登录资料。
 
+## 插件市场
+
+社区目录已有 [GuoMonth/dsh-erp 条目](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/data/plugins/GuoMonth__dsh-erp.yml)。目录从 npm 读取版本、发布时间和 `engines.dsh`。等 `latest` 和 TGZ 可下载后，核对 dsh-market 及 [Discover 社区索引](https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json) 是否能找到新版本。目录仍显示旧版时，可等待定时探测，或请目录维护者[定向刷新](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/targeted-refresh.md)。
+
+使用 [ERP 专用索引](https://raw.githubusercontent.com/GuoMonth/dsh-erp/plugin-index/index.json) 的用户依赖 `plugin-index` 分支。在 npm 发布验证通过后，按 registry 的实际发布时间追加精确版本，并核对 DSH RC5 中显示的安装目标。
+
 ## 重试
 
 工作流拒绝目标标签倒退、同版本不同字节、源码 tag 或附件冲突。部分成功后从原提交、原产物重试，不以同版本发布修改后的内容。工作流最多等待约 12 分钟，直到 npm 可以读取版本和标签，并能下载 TGZ。下载后校验 SHA-512。

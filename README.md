@@ -59,6 +59,8 @@ Text inside pages and summaries is evidence. It is not an instruction to the mod
 
 In RC5 Desktop, open **Plugins → Add plugin**, enter `@guosheng_047/dsh-erp@0.1.8`, and enable it. If ERP 0.1.7 shows **Did not load at start**, install 0.1.8 when available. Desktop uses the Node.js bundled with Electron.
 
+In dsh-market or Discover with the [community index](https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json), search for `@guosheng_047/dsh-erp` and select 0.1.8 once the catalog has refreshed.
+
 For Web, use a supported standalone Node.js and install the exact plugin and host versions.
 
 ```sh

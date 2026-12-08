@@ -1,7 +1,7 @@
 {
   "name": "@guosheng_047/dsh-erp",
   "version": "0.1.8",
-  "description": "ERP 助手 (Adapt ERP): a DeepSeek Harness desktop workspace that learns your ERP sites from the sidebar browser and keeps a private local index per site",
+  "description": "ERP 助手 (Adapt ERP) for DeepSeek Harness. Explore ERP sites with DSH Browser Use, keep a private index per site, and review sources below answers.",
   "type": "module",
   "license": "MIT",
   "publishConfig": {
@@ -67,7 +67,8 @@
     "docs/npm-publishing.en.md"
   ],
   "engines": {
-    "node": ">=24.22.3 <25 || >=26.13.1"
+    "node": ">=24.22.3 <25 || >=26.13.1",
+    "dsh": "0.2.2-rc.5"
   },
   "packageManager": "npm@11.16.0",
   "dsh": {
