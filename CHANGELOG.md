@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+- Allow the exact Electron 44.7.0 and Node.js 24.21.0 runtime bundled with DSH RC5 Desktop. Standalone Node.js retains its existing minimum versions.
+- Start the ERP background process in Node mode when DSH runs under Electron.
+
 ## 0.1.7
 
 - Release the DSH 0.2.2-rc.5 integration to npm `latest`. It includes the site cards, Browser Use sign-in and sharing flow from 0.1.7-rc.1.

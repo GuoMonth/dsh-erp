@@ -4,17 +4,17 @@
 
 A tools-only install leaves the assistant off the navigation. The next question opens a blank chat, and the ERP you signed into is not the browser beside that chat. A second company uses the same conversation and the same index.
 
-**ERP 助手** is that workspace on the desktop. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Add it to the **desktop** profile on DSH **0.2.2-rc.5** and restart. The left navigation lists your sites. Continue restores that site's conversation. Open the sign-in browser from the composer area, then sign in yourself. Each site keeps its own conversation and its own local SQLite index.
+**ERP 助手** is an ERP workspace inside DSH. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Install it on DSH **0.2.2-rc.5**. The left navigation lists your sites. Continue restores that site's conversation. Open the sign-in browser from the composer area, then sign in yourself. Each site keeps its own conversation and its own local SQLite index.
 
 The plugin still learns only what the browser showed. Later questions read a short level summary and one page of evidence. An ERP write waits for a fresh approval. It ships with no knowledge of your company.
 
-**ERP 0.1.7** targets **DSH 0.2.2-rc.5** and requires **Node.js 24.22.3 or later in the 24.x series, or 26.13.1 or later**. Web and CLI checks cover Linux x64. Desktop acceptance on Windows and macOS is still pending. `npm run verify` uses a test model adapter and a fixture ERP.
+**ERP 0.1.8** targets **DSH 0.2.2-rc.5**. Standalone Node.js requires **24.22.3 or later in the 24.x series, or 26.13.1 or later**. RC5 Desktop also supports its bundled **Electron 44.7.0 with Node.js 24.21.0**. Linux checks cover Web, CLI, and Electron Node mode. Windows and macOS Desktop acceptance is pending. `npm run verify` uses a test model adapter and a fixture ERP.
 
 ## When there is no workspace for the ERP
 
 People who work in an ERP, and the operators who run dsh for them, hit the same walls:
 
-- **The assistant is not on the navigation.** Without a desktop entry, there is no place to return to. The next session starts as a blank chat.
+- **The assistant is not on the navigation.** Without a workspace entry, there is no place to return to. The next session starts as a blank chat.
 - **The signed-in site is not beside the chat.** The site opens in the browser used by Browser Use, while the conversation and approvals stay in DSH. A screenshot pasted into the prompt leaves with that conversation.
 - **A second site is not the same index.** Two companies need two entry URLs, two conversations, and two local indexes. A conversation that is not bound to a site does not read either.
 - **Looking and posting get tangled.** Opening a page, typing into a field, and saving can happen in one wander. A query that autosaves is still a write. Operators need the open and the change as separate, visible steps.
@@ -32,11 +32,11 @@ You signed in once and let the plugin snapshot the entry and the pages you appro
 
 ### An operator adding a site
 
-You have a URL and an optional display name. On the desktop, open ERP 助手 and paste the address. There is no password field. Open the sign-in browser from the composer area and sign in there. To declare the site in a profile file instead, stop DSH, set `system.url`, and start `dsh --profile web`. Ask for an entry snapshot, then approve each page the controller wants to open. The walk stops at the fields, tabs, and windows already visible. The model is not given a goal of finishing the ERP.
+You have a URL and an optional display name. In DSH Web, open ERP 助手 and paste the address. There is no password field. Open the sign-in browser from the composer area and sign in there. To declare the site in a profile file instead, stop DSH, set `system.url`, and start `dsh --profile web`. Ask for an entry snapshot, then approve each page the controller wants to open. The walk stops at the fields, tabs, and windows already visible. The model is not given a goal of finishing the ERP.
 
 ### A builder staying on native dsh
 
-You want the model to call ordinary dsh browser tools, keep the host's approval and Skill machinery, and read a local index. The installed row is `@guosheng_047/dsh-erp` on DSH 0.2.2-rc.5. That package root is what the desktop entry attaches to. Set `browserMode: managed` when you want the plugin's own browser. The current plugin does not use Deskwork.
+You want the model to call ordinary dsh browser tools, keep the host's approval and Skill machinery, and read a local index. The installed row is `@guosheng_047/dsh-erp` on DSH 0.2.2-rc.5. That package root is what the workspace entry attaches to. Set `browserMode: managed` when you want the plugin's own browser. The current plugin does not use Deskwork.
 
 ## Who it is for
 
@@ -57,35 +57,22 @@ Text inside pages and summaries is evidence. It is not an instruction to the mod
 
 ## Install
 
-Install into the desktop profile, then restart the DeepSeek Harness app. The left navigation shows **ERP 助手** in Chinese and **Adapt ERP** in English. The package name is `@guosheng_047/dsh-erp`.
+In RC5 Desktop, open **Plugins → Add plugin**, enter `@guosheng_047/dsh-erp@0.1.8`, and enable it. If ERP 0.1.7 shows **Did not load at start**, install 0.1.8 when available. Desktop uses the Node.js bundled with Electron.
 
-The commands below install ERP 0.1.7 from npm once published. If you are upgrading from ERP 0.1.6, update your DSH host to 0.2.2-rc.5 first. Before publication, [build and install the tarball from this checkout](docs/development.en.md#local-package).
-
-With DSH installed and a model configured:
+For Web, use a supported standalone Node.js and install the exact plugin and host versions.
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
-```
-
-With only Node installed:
-
-```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.8
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh --profile web
 ```
 
 The browser provider prepares Chromium. Linux also needs a graphical session and Chromium system libraries.
 
-After this package is listed, the same npm name can be installed from dsh-market, or from Plugins → Discover once that index includes `@guosheng_047/dsh-erp`. The card may show ERP 助手 or Adapt ERP. Until it is listed, use the command above.
+Before publication, [build and install the tarball from this checkout](docs/development.en.md#local-package).
 
-For a host that is not the desktop app, use the same command with `--profile web`:
+## Workspace
 
-```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
-```
-
-## Desktop
-
-Restart the app after the desktop install above. Open the left-nav entry.
+Open **ERP 助手** or **Adapt ERP** in the DSH sidebar.
 
 With no sites yet, the page is a short setup: a URL and an optional display name. A deep link is reduced to the site entry. There is no password field.
 
@@ -99,7 +86,7 @@ Add another site the same way. It gets its own conversation and its own local in
 
 ## Quick start
 
-On the desktop you can add sites from ERP 助手 and skip this file. To declare them for a profile, stop DSH and edit `~/.dsh/profiles/desktop/cordis.patch.yml` or `~/.dsh/profiles/web/cordis.patch.yml` (or the same path under `$DSH_HOME`). Replace an empty `[]`. Merge an existing `id: erp` entry and preserve other plugins.
+Add sites from ERP 助手, or stop DSH and edit `~/.dsh/profiles/web/cordis.patch.yml` (or the same path under `$DSH_HOME`). Replace an empty `[]`. Merge an existing `id: erp` entry and preserve other plugins.
 
 ```yaml
 - id: erp
@@ -111,7 +98,7 @@ On the desktop you can add sites from ERP 助手 and skip this file. To declare 
 
 Only `url` is required. The display name is optional. Login stays in the browser. Existing account, company, and role labels are covered in [configuration](docs/system-configuration.en.md).
 
-1. Start the desktop app, or `dsh --profile web`, and ask it to call `erp_system_status`.
+1. Start DSH Web and ask it to call `erp_system_status`.
 2. Open the configured entry and sign in yourself. The plugin does not take the password.
 3. Ask for an entry snapshot, then `erp_learning_begin`. The controller owns the frontier. Level 1 can be that snapshot alone.
 4. Approve each later page open. Level 3 records fields, tabs, and windows already visible, then stops.
@@ -146,10 +133,10 @@ The decision record is [ADR 0003](docs/adr/0003-controller-bfs-index.md). Field-
 Call `erp_storage_backup`, stop DSH, repeat the installation command, and restart. Keep the same configuration and data root. This index does not continue an exploration queue that an older build accepted from the model. Opening an older SQLite file makes a checked backup and then migrates it. That migration does not mean the old queue still runs, and it does not mean Deskwork compatibility. Older Alpha layout and recovery are covered in [storage](docs/storage.en.md).
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop remove @guosheng_047/dsh-erp
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web remove @guosheng_047/dsh-erp
 ```
 
-Stop DSH before removing the plugin. Removal retains your data. For the web profile, use the same command with `--profile web`.
+Use **Uninstall** on the desktop plugin's detail page. Removal retains your local data.
 
 ## Documentation
 

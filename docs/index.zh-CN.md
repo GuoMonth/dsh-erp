@@ -8,7 +8,7 @@ Adapt ERP 是 DeepSeek Harness 里的 ERP 桌面工作区。中文界面是 ERP 
 | --- | --- |
 | 看这个插件承接哪些 ERP 工作 | [场景](README.zh-CN.md#erp-还没有找得到的工作区时) |
 | 安装并完成第一次会话 | [快速开始](README.zh-CN.md#快速开始) |
-| 在桌面打开 ERP 助手 | [桌面](README.zh-CN.md#桌面) |
+| 在 DSH 打开 ERP 助手 | [工作区](README.zh-CN.md#工作区) |
 | 把 ERP 收成书签 | [配置](system-configuration.md) |
 | 观察、批准写入、分享包 | [原生操作](native-and-sharing.md) |
 | 读取索引或修订本地知识 | [知识](knowledge.md) |
