@@ -4,6 +4,10 @@
 
 - Allow the exact Electron 44.7.0 and Node.js 24.21.0 runtime bundled with DSH RC5 Desktop. Standalone Node.js retains its existing minimum versions.
 - Start the ERP background process in Node mode when DSH runs under Electron.
+- Guide first-time users through adding a site, signing in manually, and starting exploration. Group editing and ZIP sharing under Manage site.
+- Show a per-write approval notice in site conversations. Use DSH's native approval card with localized operation and target details.
+- Let users expand the ERP sources retrieved for an answer, including local index records and saved page excerpts.
+- Declare DSH 0.2.2-rc.5 compatibility in the npm manifest so Discover indexes can recommend the release for the matching host.
 
 ## 0.1.7
 

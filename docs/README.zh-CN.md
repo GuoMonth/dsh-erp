@@ -59,6 +59,8 @@ Adapt ERP 放在 dsh 里做这件事。它按浏览器实际显示的内容建�
 
 在 RC5 桌面版打开「插件 → 添加插件」，输入 `@guosheng_047/dsh-erp@0.1.8` 并启用。如果 ERP 0.1.7 显示 **Did not load at start**，可在 0.1.8 发布后升级。桌面版使用 Electron 内置的 Node.js。
 
+在 dsh-market 或已配置[社区索引](https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json)的 Discover 中，搜索 `@guosheng_047/dsh-erp`，待目录刷新后选择 0.1.8。
+
 使用 Web 版时，用符合要求的独立 Node.js 安装指定的插件和宿主版本。
 
 ```sh

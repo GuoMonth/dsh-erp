@@ -13,6 +13,12 @@ The package is `@guosheng_047/dsh-erp`. Regular releases use npm `latest`. Alpha
 
 The Action runs only by manual dispatch. It builds and checks the artifact; local tests establish behavior. Package contents exclude test fixtures, acceptance answers, databases, observations and login resources.
 
+## Plugin markets
+
+The community catalog already has a [GuoMonth/dsh-erp entry](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/data/plugins/GuoMonth__dsh-erp.yml). It reads the version, publish time, and `engines.dsh` from npm. Once `latest` and the TGZ are available, check dsh-market and the [Discover community index](https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json) for the new version. If they still show the old version, wait for the scheduled probe or ask a catalog maintainer for a [targeted refresh](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/targeted-refresh.md).
+
+Profiles using the [ERP-only index](https://raw.githubusercontent.com/GuoMonth/dsh-erp/plugin-index/index.json) follow the `plugin-index` branch. After npm verification, append the exact version with its registry publish time and check the install target shown by DSH RC5.
+
 ## Retry
 
 The workflow rejects a rollback of the selected tag, different bytes at an existing version, a conflicting source tag or asset. Retry on the same source commit and artifact after partial success; do not republish altered content at the same version. The workflow waits up to about 12 minutes for the version, tag, and downloadable TGZ to appear in the registry. It verifies the download’s SHA-512 before creating the GitHub release.
