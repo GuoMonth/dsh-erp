@@ -8,6 +8,7 @@ import { commitParameters } from './contract.js'
 import { exportSharePack, importSharePack, readShareFile } from './pack.js'
 import { ExperienceSharing } from './sharing.js'
 import type { Site } from '../sites/catalog.js'
+import { indexPresentation, knowledgePresentation } from './presentation.js'
 
 export function registerKnowledgeTools(ctx: Context, storage: StorageClient, siteOf: () => Site | undefined = () => undefined): void {
   const sharing = new ExperienceSharing(storage)
@@ -26,7 +27,8 @@ export function registerKnowledgeTools(ctx: Context, storage: StorageClient, sit
   ctx.tools.register(defineTool({ name: 'erp_index_read',
     description: 'Default read after exploration. Returns compact level summaries and one page of evidence-backed leaves. Omit nodeId to page the newest summary. Use after="" then nextAfter while hasMore; limit 1–20. Does not update records or change the ERP. Use erp_knowledge_get for one full record. Search, neighbors and history are lookup paths.',
     parameters: { scope: commitParameters.scope, nodeId: { type: 'string' }, after: { type: 'string', required: true }, limit: { type: 'integer', required: true } },
-    output: { schema: contracts.indexRead.output, render: (_args, value) => markdown('ERP index', indexLines(value), value, openui()) },
+    output: { schema: contracts.indexRead.output, render: (_args, value) => markdown('ERP index', indexLines(value), value, openui()),
+      presentationMeta: (_args, value) => indexPresentation(value) },
     presentResult: presentTitle('ERP index'),
     execute: (args, exec) => storage.call('indexRead', args, exec.signal),
   }))
@@ -90,7 +92,9 @@ export function registerKnowledgeTools(ctx: Context, storage: StorageClient, sit
   }))
   ctx.tools.register(defineTool({ name: 'erp_knowledge_get',
     description: 'Read current or exact historical knowledge by full scope and stable ID, with direct stale dependencies and up to ten recent confirmations for that version; use erp_knowledge_verifications if verificationsTruncated. Null means absent in this scope. Knowledge is not proof of ERP action safety.',
-    parameters: contracts.knowledgeGet.input.properties, output: { schema: contracts.knowledgeGet.output, render: render('Knowledge record', ['Stored knowledge, not proof that an ERP action is safe.']) },
+    parameters: contracts.knowledgeGet.input.properties, output: { schema: contracts.knowledgeGet.output,
+      render: render('Knowledge record', ['Stored knowledge, not proof that an ERP action is safe.']),
+      presentationMeta: (_args, value) => knowledgePresentation(value) },
     presentResult: presentTitle('Knowledge record'),
     execute: (args, exec) => storage.call('knowledgeGet', args, exec.signal),
   }))

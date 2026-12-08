@@ -256,7 +256,8 @@ test('ERP composes host decisions and reports the snapshot support of the active
   hostDecision = { kind: 'ask', reason: 'Host approval', displayReason: { en: 'English approval', zh: '宿主审批' } }
   assert.equal((await run('stagehand_observe')).isError, false)
   assert.match(requests[0].reason, /Host approval.*Allow stagehand_observe/s)
-  assert.match(requests[0].displayReason.zh, /宿主审批.*Allow stagehand_observe/s)
+  assert.match(requests[0].displayReason.zh, /可能修改 ERP 数据.*宿主审批/s)
+  assert.doesNotMatch(requests[0].displayReason.zh, /stagehand_observe/)
   assert.match((await run('erp_native_observation_save')).error.message, /ERP_NATIVE_BROWSER_PROVIDER_UNSUPPORTED: stagehand-native/)
 
   assert.equal((await run('cua_driver_native__get_window_state')).isError, false)

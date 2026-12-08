@@ -7,9 +7,11 @@ import type { StorageClient } from './storage/client.js'
 import type { Observation } from './storage/contract.js'
 import { storedObservationSchema, scopeKey } from './storage/contract.js'
 import type { SystemProfile } from './system.js'
-import { inSite } from './browser/contract.js'
+import { cleanUrl, inSite } from './browser/contract.js'
 import { nativeSnapshot } from './learning/native-snapshot.js'
 import { markdown, openUiHost, presentTitle } from './present.js'
+import { approvalText } from './approval-copy.js'
+import type { ApprovalCopy } from './approval-copy.js'
 import type {} from '@deepseek-ai/dsh-browser-use'
 import type {} from '@deepseek-ai/dsh-computer-use'
 
@@ -58,15 +60,37 @@ function captureObservation(capture: Capture, system: SystemProfile): Observatio
     locale: 'und', context: JSON.stringify({ source: 'browser-learning-v1', via: 'native', tool: capture.tool }), observedAt }
 }
 
-async function requireErpApproval(next: () => Promise<PreToolDecision>, reason: string): Promise<PreToolDecision> {
+async function requireErpApproval(next: () => Promise<PreToolDecision>, reason: string, copy: ApprovalCopy): Promise<PreToolDecision> {
   const decision = await next()
-  if (decision.kind === 'allow') return { kind: 'ask', reason }
+  if (decision.kind === 'allow') return { kind: 'ask', reason, displayReason: { ...copy } }
   if (decision.kind !== 'ask') return decision
-  const displayReason = decision.displayReason && {
-    ...Object.fromEntries(Object.entries(decision.displayReason).map(([locale, text]) => [locale, `${text}\n${reason}`])),
-    en: `${decision.displayReason.en}\n${reason}`,
+  const hostEn = decision.displayReason?.en ?? decision.reason
+  const hostZh = decision.displayReason?.zh ?? hostEn
+  return { kind: 'ask', reason: decision.reason ? `${decision.reason}\n${reason}` : reason, displayReason: {
+    ...Object.fromEntries(Object.entries(decision.displayReason ?? {}).map(([locale, text]) => [locale, `${copy.en}\n${text}`])),
+    en: hostEn ? `${copy.en}\n${hostEn}` : copy.en,
+    zh: hostZh ? `${copy.zh}\n${hostZh}` : copy.zh,
+  } }
+}
+
+function nativeApproval(system: SystemProfile, action: 'open' | 'observe' | 'interact', args: unknown): ApprovalCopy {
+  const site = `${approvalText(system.name)} (${new URL(system.entryUrl).host})`
+  if (action === 'open') {
+    const url = args && typeof args === 'object' && 'url' in args && typeof args.url === 'string' ? cleanUrl(args.url) : ''
+    const destination = url ? approvalText(url, 120) : undefined
+    return {
+      en: `Open a page in the browser for ${site}. ${destination ? `Destination ${destination}` : 'Review the destination before allowing once.'}`,
+      zh: `在 ${site} 的浏览器中打开页面。${destination ? `目标页面 ${destination}` : '请核对目标网址，再允许本次操作。'}`,
+    }
   }
-  return { kind: 'ask', reason: decision.reason ? `${decision.reason}\n${reason}` : reason, ...(displayReason ? { displayReason } : {}) }
+  if (action === 'observe') return {
+    en: `Read the page currently shown in the browser for ${site}. The snapshot may contain business data.`,
+    zh: `读取 ${site} 的浏览器当前显示的页面。快照可能包含业务数据。`,
+  }
+  return {
+    en: `Use the browser or window for ${site}. This action may change ERP data. Check the target and requested operation before allowing once.`,
+    zh: `操作 ${site} 使用的浏览器或窗口。本次操作可能修改 ERP 数据。请核对目标和操作内容，再允许本次操作。`,
+  }
 }
 
 function activeProviders(ctx: Context) {
@@ -97,7 +121,10 @@ export function registerNativeLearning(ctx: Context, storage: StorageClient, sit
       const capture = system && freshCapture(agent, system)
       if (capture?.source !== 'window') return next()
       windowSaves.set(exec.token, capture)
-      return requireErpApproval(next, 'Confirm that this window snapshot belongs to the configured ERP site before saving it as local evidence.')
+      return requireErpApproval(next, 'Confirm that this window snapshot belongs to the configured ERP site before saving it as local evidence.', {
+        en: 'Save this window snapshot as local evidence. Confirm it belongs to the current ERP site.',
+        zh: '将此窗口快照保存为本地证据。请确认窗口属于当前 ERP 站点。',
+      })
     }
 
     const { browser, computer, browserPolicy } = activeProviders(ctx)
@@ -115,7 +142,9 @@ export function registerNativeLearning(ctx: Context, storage: StorageClient, sit
     }
     if (exec.name === 'cua_driver_native__check_permissions' && typeof exec.arguments === 'object' && exec.arguments !== null
         && 'prompt' in exec.arguments && exec.arguments.prompt === false) return next()
-    return requireErpApproval(next, `Allow ${exec.name} for this ERP conversation? Check the target and arguments. Sign in manually and verify the result before retrying.`)
+    const action = browserCall && exec.name === browserPolicy?.navigationTool ? 'open'
+      : exec.name === evidence?.tool ? 'observe' : 'interact'
+    return requireErpApproval(next, `Allow ${exec.name} for this ERP conversation? Check the target and arguments. Sign in manually and verify the result before retrying.`, nativeApproval(system, action, exec.arguments))
   }, { prepend: true })
   ctx.on('tools/result', (exec, result) => {
     const { agent } = exec

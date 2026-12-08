@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Tag, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-commands/remote'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ISessions, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { IConversation, TurnLocation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { CommandContribution, CommandUiContract } from '@deepseek-ai/dsh-client-ui-commands/client'
 import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ModelDirectoryResolver } from '@deepseek-ai/dsh-client-ui-model-selection/client'
@@ -16,7 +16,8 @@ import { resumeTarget } from '../product/resume.ts'
 import { normalizeBookmark } from '../product/bookmark.ts'
 import { entryIssue } from '../product/wizard.ts'
 import { SiteFavicon } from './favicon.tsx'
-import { ensureWorkspace, openErpSite, watchWorkspaceSessions } from './open.ts'
+import { evidenceDefinition, EvidenceTail } from './evidence.tsx'
+import { ensureWorkspace, openErpSite, sessionEntry, watchWorkspaceSessions } from './open.ts'
 import type { ErpSidebar, OpenSite } from './open.ts'
 
 export { ensureWorkspace, openErpSite, watchWorkspaceSessions } from './open.ts'
@@ -26,7 +27,7 @@ const NS = 'erp-assistant'
 const zh: Record<string, string> = {
   entry: PRODUCT_ENTRY.zh,
   title: PRODUCT_ENTRY.zh,
-  firstRun: '粘贴 ERP 网址。显示名可以留空。',
+  firstRun: '添加常用的 ERP 站点，在同一段对话里继续学习和查询。',
   returning: '选择一个站点，回到它的对话和本地索引。',
   loading: '正在读取站点…',
   retry: '重试',
@@ -42,7 +43,30 @@ const zh: Record<string, string> = {
   explore: '一键探索',
   newChat: '新对话',
   newChatHint: '新对话使用同一个站点索引，可能需要在工具浏览器重新登录。',
-  exploreHint: '在工具使用的浏览器里登录 ERP，获取快照，再继续 /探索。',
+  approvalPolicy: '写入需逐次审批',
+  approvalPolicyHint: '探索读取页面结构。ERP 写入须由您逐次批准。',
+  setupSite: '添加站点',
+  setupLogin: '手动登录',
+  setupExplore: '开始探索',
+  setupLabel: '首次设置',
+  browserTools: '登录与探索',
+  exploreHint: '在登录浏览器里手动登录，获取页面快照，再继续探索。',
+  browserPending: '正在提交浏览器请求…',
+  explorePending: '正在启动探索…',
+  saving: '正在保存…',
+  siteActions: '站点管理',
+  evidenceIndex: '站点知识索引',
+  evidenceRecord: '本地知识记录',
+  erpSources: '查看本次读取的 ERP 来源',
+  noPageExcerpts: '本次读取的本地记录没有附带页面证据。',
+  evidenceReview: '待复核',
+  indexSources: '索引记录（{count}）',
+  recordSources: '页面证据摘录（{count}）',
+  indexEmpty: '本次查询没有返回索引记录。',
+  recordEmpty: '暂无已保存的页面证据，请人工核对。',
+  sourcesMore: '完整记录中还有更多内容。',
+  recordUpdated: '记录更新于',
+  sourceReference: '页面记录',
   previewSignInHint: '右栏预览的登录状态独立。请在「打开登录浏览器」打开的窗口登录。',
   signInBrowser: '打开登录浏览器',
   takeSnapshot: '获取快照',
@@ -70,7 +94,7 @@ const zh: Record<string, string> = {
   warnDuplicate: '重复编号',
   warnDangling: '引用了未导入的记录',
   remove: '移除',
-  firstHint: '粘贴 http 或 https 网址。深链会整理成站点入口。网址里的账号和密码不会保存。',
+  firstHint: '添加后在 ERP 浏览器里手动登录。',
   editHint: '改显示名不会换成另一个站点。换成另一个 ERP 会另起一份索引，已经绑定的对话不会被挪过去。',
   removeHint: '从列表移除，保留本地索引。',
   siteUpdated: '站点已更新。',
@@ -91,7 +115,7 @@ const zh: Record<string, string> = {
 const en: Record<string, string> = {
   entry: PRODUCT_ENTRY.en,
   title: PRODUCT_ENTRY.en,
-  firstRun: 'Paste the ERP URL. The display name can stay empty.',
+  firstRun: 'Add an ERP site to learn its structure and ask questions in the same conversation.',
   returning: 'Choose a site to return to its conversation and local index.',
   loading: 'Loading sites…',
   retry: 'Retry',
@@ -107,7 +131,30 @@ const en: Record<string, string> = {
   explore: 'Start exploring',
   newChat: 'New chat',
   newChatHint: 'A new chat uses the same site index and may need a fresh sign-in in its browser.',
-  exploreHint: 'Sign in in the window used by the browser tools, take a snapshot, then continue with /探索.',
+  approvalPolicy: 'Writes require approval',
+  approvalPolicyHint: 'Exploration reads the page structure. Each ERP write requires your approval.',
+  setupSite: 'Add a site',
+  setupLogin: 'Sign in manually',
+  setupExplore: 'Start exploring',
+  setupLabel: 'First-time setup',
+  browserTools: 'Sign in and explore',
+  exploreHint: 'Sign in manually in the ERP browser, take a page snapshot, then continue exploring.',
+  browserPending: 'Sending the browser request…',
+  explorePending: 'Starting exploration…',
+  saving: 'Saving…',
+  siteActions: 'Manage site',
+  evidenceIndex: 'Site knowledge index',
+  evidenceRecord: 'Local knowledge record',
+  erpSources: 'View ERP sources read in this reply',
+  noPageExcerpts: 'The local records read here had no saved page excerpts.',
+  evidenceReview: 'Needs review',
+  indexSources: 'Index records ({count})',
+  recordSources: 'Saved page excerpts ({count})',
+  indexEmpty: 'This lookup returned no index records.',
+  recordEmpty: 'No saved page evidence. Verify this information manually.',
+  sourcesMore: 'More detail is available in the full result.',
+  recordUpdated: 'Record updated',
+  sourceReference: 'Page record',
   previewSignInHint: 'The sidebar preview has its own sign-in state. Use Open sign-in browser to sign in.',
   signInBrowser: 'Open sign-in browser',
   takeSnapshot: 'Take snapshot',
@@ -135,7 +182,7 @@ const en: Record<string, string> = {
   warnDuplicate: 'duplicate id',
   warnDangling: 'missing reference',
   remove: 'Remove',
-  firstHint: 'Paste an http or https URL. A deep link becomes the site entry. A username or password in the URL is not saved.',
+  firstHint: 'After adding the site, sign in manually in the ERP browser.',
   editHint: 'Changing the display name keeps this site. A different ERP starts another index. Conversations already bound are not moved.',
   removeHint: 'Remove from this list and keep the local index.',
   siteUpdated: 'Site updated.',
@@ -183,7 +230,14 @@ const STYLE = `
 .erp-assistant p{margin:0;overflow-wrap:anywhere}
 .erp-assistant .lede{margin-top:5px;color:var(--dsw-alias-label-secondary,inherit)}
 .erp-assistant label{display:grid;gap:6px;min-width:0;font-size:13px}
-.erp-assistant .card{display:grid;gap:12px;min-width:0;padding:clamp(12px,2vw,16px);border:1px solid var(--dsw-alias-separator,rgba(127,127,127,.4));border-radius:12px}
+.erp-assistant .card{display:grid;gap:12px;min-width:0;padding:clamp(12px,2vw,16px);border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-lg)}
+.erp-assistant .setup{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;list-style-position:inside;color:var(--dsw-alias-label-secondary);font-size:13px}
+.erp-assistant .setup [aria-current]{color:var(--dsw-alias-label-primary);font-weight:600}
+.erp-assistant summary,.erp-browser-dock summary,.erp-evidence summary{cursor:pointer;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary)}
+.erp-assistant summary:focus-visible,.erp-browser-dock summary:focus-visible,.erp-evidence summary:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:2px}
+.erp-assistant details[open] > summary,.erp-browser-dock details[open] > summary{margin-bottom:8px}
+.erp-assistant .site-management{min-width:0}
+.erp-assistant .site-management .drop{margin-top:8px}
 .erp-assistant .card-head,.erp-assistant .guide-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
 .erp-assistant .identity{display:flex;flex:1 1 12rem;gap:10px;align-items:flex-start;min-width:0;overflow-wrap:anywhere}
 .erp-assistant .identity > div{min-width:0}
@@ -191,19 +245,30 @@ const STYLE = `
 .erp-assistant .mark img{width:18px;height:18px;object-fit:contain;border-radius:4px;display:block}
 .erp-assistant .meta{color:var(--dsw-alias-label-secondary,inherit);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .erp-assistant .actions{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
-.erp-assistant .drop{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;padding:12px;border:1px dashed var(--dsw-alias-separator,rgba(127,127,127,.45));border-radius:8px}
+.erp-assistant .drop{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;padding:12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md)}
 .erp-assistant .drop.over{border-color:var(--dsw-alias-label-primary,inherit)}
 .erp-assistant .drop-copy{display:grid;gap:4px;flex:1 1 14rem;min-width:0}
 .erp-assistant input.file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;opacity:0;pointer-events:none}
 .erp-assistant .sites{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
 .erp-assistant .sites > .card{box-sizing:border-box;flex:1 1 19rem}
 .erp-assistant .sites > .current{flex-basis:100%}
-.erp-assistant .add-card form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:12px;align-items:end}
-.erp-assistant .form-actions{grid-column:1/-1}
-.erp-assistant .error{color:var(--dsw-alias-danger,inherit)}
-.erp-browser-dock{display:grid;gap:6px;padding:4px 0;color:var(--dsw-alias-label-secondary,inherit);font-size:13px;line-height:1.45}
+.erp-assistant .add-card{max-inline-size:40rem}
+.erp-assistant .add-card form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.erp-assistant .add-card label{flex:1 1 12rem}
+.erp-assistant .add-card label:first-child{flex:2 1 15rem}
+.erp-assistant .form-actions{flex-basis:100%}
+.erp-assistant .error{color:var(--dsw-alias-state-error-primary)}
+.erp-browser-dock{display:grid;gap:6px;padding:4px 0;min-width:0;width:calc(100% - 32px);max-width:var(--dsh-chat-content-width);margin-inline:auto;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .erp-browser-dock p{margin:0}
-.erp-browser-actions{display:flex;flex-wrap:wrap;gap:4px}
+.erp-browser-dock .policy{justify-self:start;max-width:100%;white-space:normal}
+.erp-browser-dock .preview-hint{margin-top:6px}
+.erp-browser-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.erp-evidence{min-width:0;max-width:100%;color:var(--dsw-alias-label-secondary);font-size:13px;overflow-wrap:anywhere}
+.erp-evidence summary{display:list-item;padding-block:4px}
+.erp-evidence ul,.erp-evidence ol{margin:6px 0;padding-inline-start:1.5em}
+.erp-evidence li + li{margin-top:8px}
+.erp-evidence p{margin:4px 0}
+.erp-evidence > details > .erp-evidence{padding:8px 0;border-top:1px solid var(--dsw-alias-border-l3)}
 `
 
 function installStyle(): () => void {
@@ -315,6 +380,8 @@ function subscribeFeedback(listener: () => void): () => void {
   return () => { feedbackListeners.delete(listener) }
 }
 
+const emptySubscribe = () => () => {}
+
 /** Cordis `get` returns `undefined` for a service this fiber did not inject. */
 function readService(ctx: ClientCtx, name: string): unknown {
   return (ctx.get as (service: string, strict?: boolean) => unknown).call(ctx, name, false)
@@ -335,17 +402,38 @@ async function executeExplore(ctx: ClientCtx, sessionId: SessionId, line: '/expl
 function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnapshot; t: (key: string) => string }) {
   const { sessionId } = session
   const state = useSyncExternalStore(subscribeFeedback, () => feedback.get(sessionId))
-  const [pending, setPending] = useState(false)
-  if (!state?.nativeBrowser && !state?.note && !state?.previewUnavailable) return null
+  const [site, setSite] = useState<{ nativeBrowser: boolean }>()
+  const [pending, setPending] = useState<'browserPending' | 'explorePending'>()
+  const [toolsOpen, setToolsOpen] = useState(session.blank)
+  const pendingRef = useRef(false)
+  const sessions = readService(ctx, 'sessions') as ISessions | undefined
+  const sessionList = sessions?.list
+  const sessionSummary = useSyncExternalStore(
+    sessionList?.subscribe ?? emptySubscribe,
+    () => sessionList?.getSnapshot().byId[sessionId],
+  )
+  useEffect(() => {
+    if (!sessionSummary || sessionSummary.origin === 'subagent') return
+    let active = true
+    void guideOf(ctx, { op: 'list' }).then(value => {
+      if (active && (value.sites.some(item => item.sessionId === sessionId) || sessionEntry(value.sites, sessionSummary.cwd))) {
+        setSite({ nativeBrowser: value.nativeBrowser === true })
+      }
+    }, () => {})
+    return () => { active = false }
+  }, [ctx, sessionId, sessionSummary?.cwd, sessionSummary?.origin])
+  const nativeBrowser = site?.nativeBrowser ?? state?.nativeBrowser
+  if (nativeBrowser === undefined && !state?.note && !state?.previewUnavailable) return null
 
   async function browserPrompt(key: 'signInPrompt' | 'snapshotPrompt') {
-    const sessions = readService(ctx, 'sessions') as ISessions | undefined
+    if (pendingRef.current) return
     const binding = sessions?.binding(sessionId)
     if (!binding) {
       updateFeedback(sessionId, { note: t('session') })
       return
     }
-    setPending(true)
+    pendingRef.current = true
+    setPending('browserPending')
     try {
       const models = readService(ctx, 'modelDirectories') as ModelDirectoryResolver | undefined
       const model = await models?.directoryFor(sessionId).load()
@@ -362,24 +450,31 @@ function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnap
       updateFeedback(sessionId, { note })
     } catch {
       updateFeedback(sessionId, { note: t('browserRequestFailed') })
-    } finally { setPending(false) }
+    } finally { pendingRef.current = false; setPending(undefined) }
   }
   async function resume() {
-    setPending(true)
+    if (pendingRef.current) return
+    pendingRef.current = true
+    setPending('explorePending')
     try { await executeExplore(ctx, sessionId, '/explore') }
     catch (cause) { updateFeedback(sessionId, { note: message(t, cause) }) }
-    finally { setPending(false) }
+    finally { pendingRef.current = false; setPending(undefined) }
   }
-  const busy = pending || session.running || session.awaitingFirstTurn
+  const busy = Boolean(pending) || session.running || session.awaitingFirstTurn
   return <div className="erp-browser-dock">
-    {state.previewUnavailable ? <p role="status">{t('browser')}</p> : null}
-    {state.note || state.nativeBrowser ? <p role="status">{state.note || t('exploreHint')}</p> : null}
-    {state.nativeBrowser && !state.previewUnavailable && canPreviewSite(ctx) ? <p>{t('previewSignInHint')}</p> : null}
-    {state.nativeBrowser ? <div className="erp-browser-actions">
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('signInPrompt') }}>{t('signInBrowser')}</Button>
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('snapshotPrompt') }}>{t('takeSnapshot')}</Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => { void resume() }}>{t('continueExplore')}</Button>
-    </div> : null}
+    {nativeBrowser !== undefined ? <Tag tone="info" className="policy">{t('approvalPolicy')}</Tag> : null}
+    {state?.previewUnavailable ? <p role="status">{t('browser')}</p> : null}
+    {pending || state?.note ? <p role="status">{pending ? t(pending) : state?.note}</p> : null}
+    {nativeBrowser ? <details open={toolsOpen} onToggle={event => setToolsOpen(event.currentTarget.open)}>
+      <summary>{t('browserTools')}</summary>
+      <p>{t('exploreHint')}</p>
+      <div className="erp-browser-actions">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('signInPrompt') }}>{t('signInBrowser')}</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { void browserPrompt('snapshotPrompt') }}>{t('takeSnapshot')}</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { void resume() }}>{t('continueExplore')}</Button>
+      </div>
+      {!state?.previewUnavailable && canPreviewSite(ctx) ? <p className="preview-hint">{t('previewSignInHint')}</p> : null}
+    </details> : null}
   </div>
 }
 
@@ -515,9 +610,7 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
         previewUnavailable: () => { previewUnavailable = true },
       }, site, { fresh, preview: canPreviewSite(ctx),
         ...(follow?.prefill ? { prefill: follow.prefill } : {}) })
-      if (nativeBrowser || previewUnavailable || feedback.has(sessionId)) {
-        updateFeedback(sessionId, { nativeBrowser, previewUnavailable })
-      }
+      updateFeedback(sessionId, { nativeBrowser, previewUnavailable })
       applyGuide(await guideOf(ctx, { op: 'opened', id: site.id }))
       if (follow?.explore && sidebar.mounted.getSnapshot() === sessionId) {
         try { await executeExplore(ctx, sessionId, '/explore') }
@@ -618,7 +711,8 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
           setAdding(true)
         }}>{t('addSite')}</Button> : null}
       </header>
-      {loadState === 'loading' ? <p className="meta" role="status">{t('loading')}</p> : null}
+      {loadState === 'ready' ? <div title={t('approvalPolicyHint')}><Tag tone="info">{t('approvalPolicy')}</Tag></div> : null}
+      {loadState === 'loading' ? <p className="meta" role="status"><TextShimmer active>{t('loading')}</TextShimmer></p> : null}
       {error ? <p className="error" role="alert">{error}</p> : null}
       {loadState === 'error' ? <div>
         <Button type="button" variant="outline" onClick={() => {
@@ -628,12 +722,16 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
       </div> : null}
       {status ? <p className="meta" role="status">{status}</p> : null}
       {formOpen ? <div className="card add-card">
-        <h2>{editing ? t('edit') : t('addSite')}</h2>
+        {firstRun ? <ol className="setup" aria-label={t('setupLabel')}>
+          <li aria-current="step">{t('setupSite')}</li>
+          <li>{t('setupLogin')}</li>
+          <li>{t('setupExplore')}</li>
+        </ol> : <h2>{editing ? t('edit') : t('addSite')}</h2>}
         <form onSubmit={event => { void submit(event) }} autoComplete="off">
           <label>{t('url')}<Input ref={urlRef} value={url} onChange={event => setUrl(event.target.value)} type="url" inputMode="url" required autoComplete="off" disabled={busy} /></label>
           <label>{t('name')}<Input value={name} onChange={event => setName(event.target.value)} autoComplete="off" placeholder={t('nameHint')} disabled={busy} /></label>
           <div className="actions form-actions">
-            <Button type="submit" variant="primary" disabled={busy || !url.trim()}>{editing ? t('save') : t('add')}</Button>
+            <Button type="submit" variant="primary" disabled={busy || !url.trim()}>{busy ? t('saving') : editing ? t('save') : t('add')}</Button>
             {!firstRun ? <Button type="button" disabled={busy} onClick={() => {
               clearForm()
               clearMessages()
@@ -656,15 +754,17 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
                 {canContinue ? t('continue') : t('open')}
               </Button>
             </div>
-            <div className="actions">
-              {canContinue ? <>
-                <Button size="sm" type="button" title={t('newChatHint')} disabled={busy} onClick={() => { void open(site, true) }}>{t('newChat')}</Button>
-                <Button size="sm" type="button" disabled={busy} onClick={() => { void open(site, false, { explore: true }) }}>{t('explore')}</Button>
-              </> : null}
-              <Button size="sm" type="button" disabled={busy} onClick={() => { void share(site) }}>{t('exportPack')}</Button>
-              <Button size="sm" type="button" disabled={busy} onClick={() => { edit(site) }}>{t('edit')}</Button>
-              <Button size="sm" type="button" title={t('removeHint')} disabled={busy} onClick={() => { void remove(site.id) }}>{t('remove')}</Button>
-            </div>
+            {canContinue ? <div className="actions">
+              <Button size="sm" type="button" title={t('newChatHint')} disabled={busy} onClick={() => { void open(site, true) }}>{t('newChat')}</Button>
+              <Button size="sm" type="button" disabled={busy} onClick={() => { void open(site, false, { explore: true }) }}>{t('explore')}</Button>
+            </div> : null}
+            <details className="site-management">
+              <summary>{t('siteActions')}</summary>
+              <div className="actions">
+                <Button size="sm" type="button" disabled={busy} onClick={() => { void share(site) }}>{t('exportPack')}</Button>
+                <Button size="sm" type="button" disabled={busy} onClick={() => { edit(site) }}>{t('edit')}</Button>
+                <Button size="sm" type="button" title={t('removeHint')} disabled={busy} onClick={() => { void remove(site.id) }}>{t('remove')}</Button>
+              </div>
             {canContinue ? <div className={dragOver ? 'drop over' : 'drop'} onDragEnter={enterDrag} onDragOver={allowDrag} onDragLeave={leaveDrag} onDrop={acceptDrop}>
               <div className="drop-copy">
                 <strong>{t('importPack')}</strong>
@@ -690,6 +790,7 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
                 }}
               />
             </div> : null}
+            </details>
           </li>
         })}
       </ul> : null}
@@ -716,6 +817,16 @@ export function apply(ctx: ClientCtx): void {
   const host = ctx as ClientCtx & { inject?(names: string[], plugin: (scope: ClientCtx) => void): void }
   if (host.inject) host.inject(['commandUi'], scope => { registerSlash(scope, t) })
   else registerSlash(ctx, t)
+  host.inject?.(['uiConversation'], scope => {
+    const conversation = readService(scope, 'uiConversation') as Context['uiConversation'] | undefined
+    if (!conversation) return
+    conversation.events.register(evidenceDefinition)
+    ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+      name: 'conversation.chat.turnTail', id: 'erp-evidence', locale: NS,
+    }, function ErpEvidence(props: { turn: TurnLocation; t?: (key: string) => string }) {
+      return <EvidenceTail turn={props.turn} t={props.t ?? t} />
+    }))
+  })
   ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'erp-browser', order: 20, locale: NS,
   }, function ErpBrowserDock(props: { session: SessionSnapshot; t?: (key: string) => string }) {
