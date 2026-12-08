@@ -8,7 +8,7 @@ Adapt ERP is the desktop workspace for ERP sites inside DeepSeek Harness. Chines
 | --- | --- |
 | See which ERP jobs this plugin takes | [Scenarios](../README.md#when-there-is-no-workspace-for-the-erp) |
 | Install and run the first session | [Quick start](../README.md#quick-start) |
-| Open ERP 助手 on the desktop | [Desktop](../README.md#desktop) |
+| Open ERP 助手 in DSH Web | [Workspace](../README.md#workspace) |
 | Save an ERP as a bookmark | [Configuration](system-configuration.en.md) |
 | Observe, approve a write, share a pack | [Native operation](native-and-sharing.en.md) |
 | Read the index or revise local knowledge | [Knowledge](knowledge.en.md) |

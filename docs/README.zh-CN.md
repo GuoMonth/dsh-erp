@@ -4,17 +4,17 @@
 
 只有工具、没有入口的安装，助手不在导航里。下一个问题会打开一段空白对话，你登录过的 ERP 也不是这段对话旁边的浏览器。第二家公司用的是同一个对话和同一份索引。
 
-**ERP 助手**就是桌面上的这个工作区。英文界面显示 **Adapt ERP**。要安装的包是 `@guosheng_047/dsh-erp`。在 DSH **0.2.2-rc.5** 上把它加进 **desktop** profile，然后重启。左侧导航列出你的站点。继续会恢复该站点的对话。从输入区打开登录浏览器，再手动登录。每个站点有自己的对话和自己的本地 SQLite 索引。
+**ERP 助手**是 DSH Web 中的 ERP 工作区。英文界面显示 **Adapt ERP**。要安装的包是 `@guosheng_047/dsh-erp`。在 DSH **0.2.2-rc.5** 上把它加进 **web** profile。左侧导航列出你的站点。继续会恢复该站点的对话。从输入区打开登录浏览器，再手动登录。每个站点有自己的对话和自己的本地 SQLite 索引。
 
 插件仍然只学习浏览器实际显示过的内容。之后的问题读取一段短的层级摘要和一页证据。ERP 写入要等一次新的批准。插件不带你公司的站点知识。
 
-**ERP 0.1.7** 对齐 **DSH 0.2.2-rc.5**，需要 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。Web 和 CLI 检查覆盖 Linux x64。Windows 与 macOS 桌面端仍待验收。`npm run verify` 使用测试模型适配器和 ERP 夹具。
+**ERP 0.1.7** 对齐 **DSH 0.2.2-rc.5**，需要 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。Web 和 CLI 检查覆盖 Linux x64。官方 RC5 桌面版使用 Electron 44.7.0 时，内置 Node.js 24.21.0 低于要求，无法加载此版本。`npm run verify` 使用测试模型适配器和 ERP 夹具。
 
 ## ERP 还没有找得到的工作区时
 
 每天使用 ERP 的人，以及为他们运行 dsh 的操作者，会碰到同一类障碍：
 
-- **助手不在导航上。** 没有桌面入口，就没有地方可以返回。下一次会话从空白对话开始。
+- **助手不在导航上。** 没有工作区入口，就没有地方可以返回。下一次会话从空白对话开始。
 - **登录过的站点不在对话旁边。** 站点在 Browser Use 使用的浏览器里打开，对话和批准留在 DSH。贴进提示词的截图会随这次对话消失。
 - **第二个站点不是同一份索引。** 两家公司需要两个入口网址、两段对话和两份本地索引。还没有绑定站点的对话不会读取任何一份。
 - **查看和过账缠在一起。** 打开页面、填写字段和保存可能发生在同一次游走里。会自动保存的查询也是写入。操作者需要把打开和变更分成看得见的两步。
@@ -32,11 +32,11 @@ Adapt ERP 放在 dsh 里做这件事。它按浏览器实际显示的内容建�
 
 ### 操作者添加一个站点
 
-你有一个 URL，以及一个可选的显示名。在桌面上打开 ERP 助手，粘贴这个地址。没有密码栏。从输入区打开登录浏览器，并在该窗口手动登录。若改在 profile 文件里声明，先退出 DSH，设置 `system.url`，再运行 `dsh --profile web`。要求做入口快照，再逐次批准控制器要打开的页面。走到已经可见的字段、Tab 和窗口就停。模型没有被赋予“把 ERP 学完”这个目标。
+你有一个 URL，以及一个可选的显示名。在 DSH Web 中打开 ERP 助手，粘贴这个地址。没有密码栏。从输入区打开登录浏览器，并在该窗口手动登录。若改在 profile 文件里声明，先退出 DSH，设置 `system.url`，再运行 `dsh --profile web`。要求做入口快照，再逐次批准控制器要打开的页面。走到已经可见的字段、Tab 和窗口就停。模型没有被赋予“把 ERP 学完”这个目标。
 
 ### 构建者留在原生 dsh 上
 
-你希望模型调用普通的 dsh 浏览器工具，沿用宿主的批准和 Skill，并读取本地索引。安装后的行是 DSH 0.2.2-rc.5 上的 `@guosheng_047/dsh-erp`。桌面入口挂在这个包根本身上。需要插件自带浏览器时，设置 `browserMode: managed`。当前插件不使用 Deskwork。
+你希望模型调用普通的 dsh 浏览器工具，沿用宿主的批准和 Skill，并读取本地索引。安装后的行是 DSH 0.2.2-rc.5 上的 `@guosheng_047/dsh-erp`。工作区入口挂在这个包根本身上。需要插件自带浏览器时，设置 `browserMode: managed`。当前插件不使用 Deskwork。
 
 ## 适合谁
 
@@ -57,35 +57,20 @@ Adapt ERP 放在 dsh 里做这件事。它按浏览器实际显示的内容建�
 
 ## 安装
 
-装进桌面 profile，然后重启 DeepSeek Harness。左侧导航在中文界面显示 **ERP 助手**，在英文界面显示 **Adapt ERP**。包名是 `@guosheng_047/dsh-erp`。
-
-ERP 0.1.7 发布后可用下面的命令固定安装该版本。从 ERP 0.1.6 升级时，请先将 DSH 更新到 0.2.2-rc.5。发布前可[构建并安装本仓库的 TGZ](development.md#本地安装包)。
-
-已有 DSH，并已配置模型：
+使用独立的 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。将指定版本的插件安装到 DSH Web profile。
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh --profile web
 ```
 
-只有 Node：
-
-```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile desktop add @guosheng_047/dsh-erp@0.1.7
-```
+如果桌面端显示 **Did not load at start**，请核对它内置的 Node.js 版本。使用 Electron 44.7.0 的 RC5 桌面版在 Node.js 24.21.0 上运行插件。更新系统 Node.js 后，桌面版仍使用内置运行时。可以用上述命令启动 Web 版。
 
 浏览器提供方会准备 Chromium。Linux 还需要图形会话和 Chromium 系统库。
 
-这个包被收录之后，同一个 npm 包名可以从 dsh-market 安装，也可以在索引包含 `@guosheng_047/dsh-erp` 之后从插件页的 Discover 安装。卡片上可能显示 ERP 助手或 Adapt ERP。尚未收录时，使用上面的命令。
+## 工作区
 
-不是桌面应用的宿主，把同一条命令里的 profile 换成 `web`：
-
-```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
-```
-
-## 桌面
-
-完成上面的桌面安装后重启应用，再打开左侧入口。
+在 DSH Web 左侧打开 **ERP 助手**。
 
 还没有站点时，这一页是一段简短的设置：一个网址，一个可选的显示名。深链会整理成站点入口。没有密码栏。
 
@@ -99,7 +84,7 @@ npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_
 
 ## 快速开始
 
-在桌面上可以从 ERP 助手添加站点，不必改这个文件。要在 profile 里声明时，退出 DSH，编辑 `~/.dsh/profiles/desktop/cordis.patch.yml` 或 `~/.dsh/profiles/web/cordis.patch.yml`（设置 `DSH_HOME` 时用其下的同一路径）。替换空列表 `[]`。已有 `id: erp` 时合并配置，保留其他插件。
+可以直接从 ERP 助手添加站点。要在 profile 文件里声明站点，先退出 DSH，再编辑 `~/.dsh/profiles/web/cordis.patch.yml`（设置 `DSH_HOME` 时用其下的同一路径）。替换空列表 `[]`。已有 `id: erp` 时合并配置，保留其他插件。
 
 ```yaml
 - id: erp
@@ -111,7 +96,7 @@ npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_
 
 只有 `url` 必填。显示名可选。登录留在浏览器里。已有配置里的账户、公司和角色见[配置指南](system-configuration.md)。
 
-1. 启动桌面应用，或运行 `dsh --profile web`，让它调用 `erp_system_status`。
+1. 启动 DSH Web，让它调用 `erp_system_status`。
 2. 打开配置的入口并自己登录。插件不接收密码。
 3. 要求做入口快照，然后调用 `erp_learning_begin`。前沿由控制器持有。第 1 层可以只有这张快照。
 4. 批准之后的每次打开页面。第 3 层记录已经看见的字段、Tab 和窗口，然后停止。
@@ -146,7 +131,7 @@ npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_
 调用 `erp_storage_backup`，退出 DSH，重复安装命令并重启，保留原配置和数据目录。此索引不会继续跑旧构建里由模型提交的探索队列。打开较旧的 SQLite 文件时会先做经校验的备份，再迁移。这次迁移不表示旧队列仍能运行，也不是与 Deskwork 兼容。早期 Alpha 的目录布局和恢复见[存储指南](storage.md)。
 
 ```sh
-npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile desktop remove @guosheng_047/dsh-erp
+npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web remove @guosheng_047/dsh-erp
 ```
 
 卸载前退出 DSH。卸载保留本地数据。web profile 使用同一条命令，把 profile 换成 `web`。
