@@ -58,6 +58,8 @@ export class WorkerClient {
     for (const key of ['PATH', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'DISPLAY', 'XAUTHORITY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS']) {
       if (process.env[key] !== undefined) env[key] = process.env[key]
     }
+    // Electron is the host executable. Launch the worker as its Node entry.
+    if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
     if (this.options.browserDirectory) {
       env.ERP_BROWSER_DIRECTORY = this.options.browserDirectory
       if (this.options.browserReadPolicyFile) env.ERP_BROWSER_READ_POLICY = this.options.browserReadPolicyFile

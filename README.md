@@ -4,11 +4,11 @@
 
 A tools-only install leaves the assistant off the navigation. The next question opens a blank chat, and the ERP you signed into is not the browser beside that chat. A second company uses the same conversation and the same index.
 
-**ERP 助手** is an ERP workspace inside DSH Web. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Add it to the **web** profile on DSH **0.2.2-rc.5**. The left navigation lists your sites. Continue restores that site's conversation. Open the sign-in browser from the composer area, then sign in yourself. Each site keeps its own conversation and its own local SQLite index.
+**ERP 助手** is an ERP workspace inside DSH. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Install it on DSH **0.2.2-rc.5**. The left navigation lists your sites. Continue restores that site's conversation. Open the sign-in browser from the composer area, then sign in yourself. Each site keeps its own conversation and its own local SQLite index.
 
 The plugin still learns only what the browser showed. Later questions read a short level summary and one page of evidence. An ERP write waits for a fresh approval. It ships with no knowledge of your company.
 
-**ERP 0.1.7** targets **DSH 0.2.2-rc.5** and requires **Node.js 24.22.3 or later in the 24.x series, or 26.13.1 or later**. Web and CLI checks cover Linux x64. The official RC5 Desktop build with Electron 44.7.0 cannot load this release because its bundled Node.js 24.21.0 is below the minimum. `npm run verify` uses a test model adapter and a fixture ERP.
+**ERP 0.1.8** targets **DSH 0.2.2-rc.5**. Standalone Node.js requires **24.22.3 or later in the 24.x series, or 26.13.1 or later**. RC5 Desktop also supports its bundled **Electron 44.7.0 with Node.js 24.21.0**. Linux checks cover Web, CLI, and Electron Node mode. Windows and macOS Desktop acceptance is pending. `npm run verify` uses a test model adapter and a fixture ERP.
 
 ## When there is no workspace for the ERP
 
@@ -57,20 +57,22 @@ Text inside pages and summaries is evidence. It is not an instruction to the mod
 
 ## Install
 
-Use a standalone Node.js **24.22.3 or later in the 24.x series, or 26.13.1 or later**. Install the exact plugin and host versions into the Web profile.
+In RC5 Desktop, open **Plugins → Add plugin**, enter `@guosheng_047/dsh-erp@0.1.8`, and enable it. If ERP 0.1.7 shows **Did not load at start**, install 0.1.8 when available. Desktop uses the Node.js bundled with Electron.
+
+For Web, use a supported standalone Node.js and install the exact plugin and host versions.
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.8
 npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh --profile web
 ```
 
-If DSH Desktop shows **Did not load at start**, check its bundled Node.js version. The RC5 build with Electron 44.7.0 runs plugins on Node.js 24.21.0. Updating the system Node.js leaves that bundled runtime in use. Use the Web commands above.
-
 The browser provider prepares Chromium. Linux also needs a graphical session and Chromium system libraries.
+
+Before publication, [build and install the tarball from this checkout](docs/development.en.md#local-package).
 
 ## Workspace
 
-Open **ERP 助手** or **Adapt ERP** in the DSH Web sidebar.
+Open **ERP 助手** or **Adapt ERP** in the DSH sidebar.
 
 With no sites yet, the page is a short setup: a URL and an optional display name. A deep link is reduced to the site entry. There is no password field.
 
@@ -134,7 +136,7 @@ Call `erp_storage_backup`, stop DSH, repeat the installation command, and restar
 npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web remove @guosheng_047/dsh-erp
 ```
 
-Stop DSH before removing the plugin. Removal retains your data. For the web profile, use the same command with `--profile web`.
+Use **Uninstall** on the desktop plugin's detail page. Removal retains your local data.
 
 ## Documentation
 

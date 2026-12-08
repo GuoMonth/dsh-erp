@@ -4,11 +4,11 @@
 
 只有工具、没有入口的安装，助手不在导航里。下一个问题会打开一段空白对话，你登录过的 ERP 也不是这段对话旁边的浏览器。第二家公司用的是同一个对话和同一份索引。
 
-**ERP 助手**是 DSH Web 中的 ERP 工作区。英文界面显示 **Adapt ERP**。要安装的包是 `@guosheng_047/dsh-erp`。在 DSH **0.2.2-rc.5** 上把它加进 **web** profile。左侧导航列出你的站点。继续会恢复该站点的对话。从输入区打开登录浏览器，再手动登录。每个站点有自己的对话和自己的本地 SQLite 索引。
+**ERP 助手**是 DSH 中的 ERP 工作区。英文界面显示 **Adapt ERP**。要安装的包是 `@guosheng_047/dsh-erp`。在 DSH **0.2.2-rc.5** 上安装。左侧导航列出你的站点。继续会恢复该站点的对话。从输入区打开登录浏览器，再手动登录。每个站点有自己的对话和自己的本地 SQLite 索引。
 
 插件仍然只学习浏览器实际显示过的内容。之后的问题读取一段短的层级摘要和一页证据。ERP 写入要等一次新的批准。插件不带你公司的站点知识。
 
-**ERP 0.1.7** 对齐 **DSH 0.2.2-rc.5**，需要 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。Web 和 CLI 检查覆盖 Linux x64。官方 RC5 桌面版使用 Electron 44.7.0 时，内置 Node.js 24.21.0 低于要求，无法加载此版本。`npm run verify` 使用测试模型适配器和 ERP 夹具。
+**ERP 0.1.8** 对齐 **DSH 0.2.2-rc.5**。独立 Node.js 需要 **24.x（从 24.22.3 起）或 26.13.1 及以上版本**。RC5 桌面版兼容内置的 **Electron 44.7.0 和 Node.js 24.21.0**。已在 Linux 验证 Web、CLI 和 Electron Node 模式，Windows 和 macOS 桌面安装包仍待验收。`npm run verify` 使用测试模型适配器和 ERP 夹具。
 
 ## ERP 还没有找得到的工作区时
 
@@ -57,20 +57,22 @@ Adapt ERP 放在 dsh 里做这件事。它按浏览器实际显示的内容建�
 
 ## 安装
 
-使用独立的 **Node.js 24.x（从 24.22.3 起）或 26.13.1 及以上版本**。将指定版本的插件安装到 DSH Web profile。
+在 RC5 桌面版打开「插件 → 添加插件」，输入 `@guosheng_047/dsh-erp@0.1.8` 并启用。如果 ERP 0.1.7 显示 **Did not load at start**，可在 0.1.8 发布后升级。桌面版使用 Electron 内置的 Node.js。
+
+使用 Web 版时，用符合要求的独立 Node.js 安装指定的插件和宿主版本。
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.7
+npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.8
 npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh --profile web
 ```
 
-如果桌面端显示 **Did not load at start**，请核对它内置的 Node.js 版本。使用 Electron 44.7.0 的 RC5 桌面版在 Node.js 24.21.0 上运行插件。更新系统 Node.js 后，桌面版仍使用内置运行时。可以用上述命令启动 Web 版。
-
 浏览器提供方会准备 Chromium。Linux 还需要图形会话和 Chromium 系统库。
+
+发布前可[构建并安装本仓库的 TGZ](development.md#本地安装包)。
 
 ## 工作区
 
-在 DSH Web 左侧打开 **ERP 助手**。
+在 DSH 左侧打开 **ERP 助手**。
 
 还没有站点时，这一页是一段简短的设置：一个网址，一个可选的显示名。深链会整理成站点入口。没有密码栏。
 
@@ -134,7 +136,7 @@ npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- d
 npm exec --yes --package=pnpm@11.28.5 -- dsh plugin --profile web remove @guosheng_047/dsh-erp
 ```
 
-卸载前退出 DSH。卸载保留本地数据。web profile 使用同一条命令，把 profile 换成 `web`。
+桌面版可在插件详情页点击「卸载」。卸载会保留本地数据。
 
 ## 文档
 
