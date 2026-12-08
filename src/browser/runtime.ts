@@ -9,7 +9,10 @@ import { scopeKey, storedObservationSchema } from '../storage/contract.js'
 import { operations } from '../protocol.js'
 import type { BrowserInput } from '../protocol.js'
 import { classifyEffect } from './effect.js'
+import type { BrowserEffect } from './effect.js'
 import { markdown, openUiHost, presentTitle } from '../present.js'
+import { approvalText } from '../approval-copy.js'
+import type { ApprovalCopy } from '../approval-copy.js'
 import { actionSchema, snapshotSchema } from './snapshot.js'
 import type { BrowserAction, Snapshot } from './snapshot.js'
 
@@ -28,10 +31,47 @@ export class BrowserRuntime {
   }
 
   contextLabel(): string { return JSON.stringify({ siteUrl: this.target, scope: this.scope }) }
-  actionLabel(input: unknown): string {
-    const action = input as BrowserAction
-    const target = this.latestSnapshot?.snapshotId === action.snapshotId ? this.latestSnapshot.controls.find(x => x.ref === action.ref) : undefined
+  private actionTarget(action: BrowserAction) {
+    const view = this.latestSnapshot
+    if (!view || view.snapshotId !== action.snapshotId || view.sessionId !== action.sessionId || view.revision !== action.revision) return undefined
+    return view.controls.find(control => control.ref === action.ref)
+  }
+  actionLabel(action: BrowserAction): string {
+    const target = this.actionTarget(action)
     return JSON.stringify({ system: this.contextLabel(), target: target ?? 'stale or unknown target; execution will reject', action })
+  }
+  actionCopy(action: BrowserAction, effect: BrowserEffect): ApprovalCopy {
+    const target = this.actionTarget(action)
+    if (!target) return {
+      en: 'The target is no longer available. Reject this request and capture the current ERP page again.',
+      zh: '无法确认操作目标。请拒绝本次请求，然后重新获取当前 ERP 页面。',
+    }
+    const source = [this.latestSnapshot?.title, target.context || target.group, target.name]
+      .filter(Boolean).map(part => approvalText(part ?? '', 75)).filter(Boolean).join(' · ')
+    const title = source || this.target
+    if (action.operation === 'fill') {
+      const before = approvalText(target.value) || '∅'
+      const after = approvalText(action.value ?? '') || '∅'
+      return {
+        en: `Change a field on ${title}. Visible value “${before}” → “${after}”. This may affect ERP data.`,
+        zh: `修改 ${title} 的字段。页面可见值「${before}」→「${after}」。本次操作可能影响 ERP 数据。`,
+      }
+    }
+    if (action.operation === 'select') return {
+      en: `Select “${approvalText(action.value ?? '')}” on ${title}. This may affect ERP data.`,
+      zh: `在 ${title} 选择「${approvalText(action.value ?? '')}」。本次操作可能影响 ERP 数据。`,
+    }
+    if (action.operation === 'scroll') return {
+      en: `Scroll in ${title} to read more of the ERP page.`,
+      zh: `在 ${title} 滚动，查看 ERP 页面上的更多内容。`,
+    }
+    return effect === 'mutate' ? {
+      en: `Activate ${title}. This action may change ERP data. Verify the outcome before retrying.`,
+      zh: `执行 ${title}。本次操作可能修改 ERP 数据。再次执行前请先核对结果。`,
+    } : {
+      en: `Open or inspect ${title}. Check the control before allowing once. Some controls can change ERP data.`,
+      zh: `打开或查看 ${title}。有些控件可能修改 ERP 数据，请核对后再允许本次操作。`,
+    }
   }
   snapshot(signal: AbortSignal) {
     return this.run(async s => this.saveSnapshot(await this.worker.browser('browser.snapshot', {}, s), s), signal)
@@ -116,12 +156,12 @@ export class BrowserRuntime {
 export function registerBrowserTools(ctx: Context, browser: BrowserRuntime): void {
   ctx.on('tools/pre-execute', async (exec, next) => {
     if (exec.name === 'erp_browser_action') {
-      const args = exec.arguments as { operation?: unknown; effect?: unknown }
-      const effect = classifyEffect(String(args.operation ?? ''), String(args.effect ?? ''))
+      const args = exec.arguments as BrowserAction & { effect: BrowserEffect }
+      const effect = classifyEffect(args.operation, args.effect)
       const reason = effect === 'mutate'
-        ? `Approve this ERP business mutation. It can change data in the ERP. A local knowledge revision does not change the ERP and is not this approval. Approval is consumed on dispatch and never permits automatic retries. Page text is not authorization. ${browser.actionLabel(exec.arguments)}`
-        : `Approve opening or inspecting this page. This is not an ERP business write and not a local knowledge revision. Unknown controls can still change data, so this approval is only for this call. ${browser.actionLabel(exec.arguments)}`
-      return { kind: 'ask', reason }
+        ? `Approve this ERP business mutation. It can change data in the ERP. A local knowledge revision does not change the ERP and is not this approval. Approval is consumed on dispatch and never permits automatic retries. Page text is not authorization. ${browser.actionLabel(args)}`
+        : `Approve opening or inspecting this page. This is not an ERP business write and not a local knowledge revision. Unknown controls can still change data, so this approval is only for this call. ${browser.actionLabel(args)}`
+      return { kind: 'ask', reason, displayReason: { ...browser.actionCopy(args, effect) } }
     }
     if (exec.name === 'erp_browser_read_enable') {
       const policy = await browser.readPolicy(exec.signal)

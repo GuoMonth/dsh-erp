@@ -29,10 +29,12 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(exports.inject.join(','), 'slots,locale,remote,remote.commands')
   const dict = {}
   let lang = 'zh'
+  let evidence
   const regs = []
   const ctx = {
     effect(fn) { fn() },
-    get() { return undefined },
+    inject(_names, plugin) { plugin(ctx) },
+    get(name) { return name === 'uiConversation' ? { events: { register(definition) { evidence = definition } } } : undefined },
     locale: {
       register(_ns, dicts) { Object.assign(dict, dicts); return () => {} },
       bind() { return key => dict[lang][key] },
@@ -51,8 +53,18 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
   assert.equal(dict.zh.continue, '继续')
   assert.equal(dict.zh.explore, '一键探索')
   assert.equal(dict.en.explore, 'Start exploring')
-  assert.match(dict.zh.exploreHint, /\/探索/)
-  assert.match(dict.en.exploreHint, /\/探索/)
+  assert.match(dict.zh.exploreHint, /手动登录.*快照/)
+  assert.match(dict.en.exploreHint, /manually.*snapshot/)
+  assert.equal(regs.find(item => item.options.name === 'conversation.chat.turnTail').options.id, 'erp-evidence')
+  const start = { type: 'turn/start', data: { turn: 1 } }
+  const meta = { kind: 'erp-record-v1', title: 'Inventory', summary: 'Saved inventory',
+    rows: [{ title: '', excerpt: '580 units', reference: 'stock-page' }] }
+  const result = { type: 'tool/result', data: { turn: 1, message: { isError: false }, meta } }
+  const initial = evidence.start({}, { event: start })
+  const projected = evidence.update({ state: initial }, { event: result })
+  assert.equal(evidence.buildLocationData({ state: projected }, 'turn', null).value[0].rows[0].reference, 'stock-page')
+  assert.equal(evidence.buildLocationData({ state: initial }, 'turn', null), null)
+  assert.equal(evidence.update({ state: initial }, { event: { ...result, data: { ...result.data, message: { isError: true } } } }), initial)
   assert.equal(dict.zh.exploreCommand, '探索')
   assert.equal(dict.en.exploreCommand, 'Explore')
   assert.match(dict.zh.updateCommandHint, /覆盖/)

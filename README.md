@@ -74,15 +74,17 @@ Before publication, [build and install the tarball from this checkout](docs/deve
 
 Open **ERP 助手** or **Adapt ERP** in the DSH sidebar.
 
-With no sites yet, the page is a short setup: a URL and an optional display name. A deep link is reduced to the site entry. There is no password field.
+The first-time guide shows the three steps. Add a site URL and an optional display name, sign in manually, and start exploring. A deep link is reduced to the site entry.
 
 Each site has one card. The most recently opened site appears first, with **Continue** to restore its conversation. **Open** takes you to any other site. Adding a site creates a workspace folder with its display name and opens its conversation. If the sidebar Browser is enabled, DSH can preview the site and manages the sidebar layout.
 
 **Start exploring** and `/探索` run the host command `/explore` for the current conversation. Select a model, choose **Open sign-in browser**, and sign in manually in that window. Choose **Take snapshot**, then **Continue exploring**. The snapshot comes from the sign-in browser. The sidebar preview has its own sign-in state and may still show a login page. The first two actions use the selected model and DSH tool approvals. `/更新探索` and `/explore-update` replace the previous round for that site. **Continue** reuses the conversation’s browser. **New chat** opens another conversation in the same folder and may require signing in again. See [native operation](docs/native-and-sharing.en.md) for attachment mode.
 
-Each site can **Export share pack**. To import a pack, open its destination site first, return to Adapt ERP, and use **Choose .zip** on that site's card. **Edit** changes the display name or URL. Renaming keeps the site. A different ERP starts another index and existing conversations stay bound to their original site. **Remove** takes a site off the list and keeps its local index.
+Open **Manage site** for sharing, editing or removal. To import a share pack, open its destination site first, return to Adapt ERP, and use **Choose .zip** under **Manage site**. Renaming keeps the site. A different ERP starts another index and existing conversations stay bound to their original site. **Remove** takes a site off the list and keeps its local index.
 
 Add another site the same way. It gets its own conversation and its own local index. A conversation that is not bound to a site does not read either index. Later questions should read the level summary and one page of evidence before a live observation.
+
+Use **View ERP sources read in this reply** below the answer to see saved index records and page excerpts retrieved in that turn. Check the live ERP for current values.
 
 ## Quick start
 
