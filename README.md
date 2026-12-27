@@ -4,11 +4,11 @@
 
 A tools-only install leaves the assistant off the navigation. The next question opens a blank chat, and the ERP you signed into is not the browser beside that chat. A second company uses the same conversation and the same index.
 
-**ERP 助手** is an ERP workspace inside DSH. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Install it on DSH **0.2.2-rc.5**. The left navigation lists your sites. Continue restores that site's conversation. Open the sign-in browser from the composer area, then sign in yourself. Each site keeps its own conversation and its own local SQLite index.
+**ERP 助手** is an ERP workspace inside DSH. English UI shows **Adapt ERP**. The package you install is `@guosheng_047/dsh-erp`. Install it on DSH **0.4.0-rc.1**. The left navigation lists your sites. Continue restores that site's conversation. Open the sign-in browser from the composer area, then sign in yourself. Each site keeps its own conversation and its own local SQLite index.
 
 The plugin still learns only what the browser showed. Later questions read a short level summary and one page of evidence. An ERP write waits for a fresh approval. It ships with no knowledge of your company.
 
-**ERP 0.1.8** targets **DSH 0.2.2-rc.5**. Standalone Node.js requires **24.22.3 or later in the 24.x series, or 26.13.1 or later**. RC5 Desktop also supports its bundled **Electron 44.7.0 with Node.js 24.21.0**. Linux checks cover Web, CLI, and Electron Node mode. Windows and macOS Desktop acceptance is pending. `npm run verify` uses a test model adapter and a fixture ERP.
+**ERP 0.1.8** targets **DSH 0.4.0-rc.1**. Standalone Node.js requires **24.22.3 or later in the 24.x series, or 26.13.1 or later**. RC5 Desktop also supports its bundled **Electron 44.7.0 with Node.js 24.21.0**. Linux checks cover Web, CLI, and Electron Node mode. Windows and macOS Desktop acceptance is pending. `npm run verify` uses a test model adapter and a fixture ERP.
 
 ## When there is no workspace for the ERP
 
@@ -36,7 +36,7 @@ You have a URL and an optional display name. In DSH Web, open ERP 助手 and pas
 
 ### A builder staying on native dsh
 
-You want the model to call ordinary dsh browser tools, keep the host's approval and Skill machinery, and read a local index. The installed row is `@guosheng_047/dsh-erp` on DSH 0.2.2-rc.5. That package root is what the workspace entry attaches to. Set `browserMode: managed` when you want the plugin's own browser. The current plugin does not use Deskwork.
+You want the model to call ordinary dsh browser tools, keep the host's approval and Skill machinery, and read a local index. The installed row is `@guosheng_047/dsh-erp` on DSH 0.4.0-rc.1. That package root is what the workspace entry attaches to. Set `browserMode: managed` when you want the plugin's own browser. The current plugin does not use Deskwork.
 
 ## Who it is for
 
@@ -51,7 +51,7 @@ You want the model to call ordinary dsh browser tools, keep the host's approval 
 - It does not crawl an ERP unattended. A finished round is not coverage of every permission or business rule. Depth stops at 3. Counts describe that round.
 - Editing local knowledge does not change the ERP. Filling a field, choosing an option, or a click marked as a mutation each needs its own dsh approval. Scrolling is navigation. After an action, check the page.
 - It does not require Deskwork, bind to a Deskwork website, or resume an older exploration queue supplied by the model. The host path is native Browser Use, official Playwright MCP, dsh approvals, and Skills.
-- It does not claim Windows, macOS, live-model, or real-ERP acceptance. Smoke installs the packed plugin and exercises the DSH 0.2.2-rc.5 CLI, approvals, SQLite, and Chromium with a deterministic test provider.
+- It does not claim Windows, macOS, live-model, or real-ERP acceptance. Smoke installs the packed plugin and exercises the DSH 0.4.0-rc.1 CLI, approvals, SQLite, and Chromium with a deterministic test provider.
 
 Text inside pages and summaries is evidence. It is not an instruction to the model, and it is not permission to post a document.
 
@@ -62,8 +62,8 @@ In RC5 Desktop, open **Plugins → Add plugin**, enter `@guosheng_047/dsh-erp@0.
 For Web, use a supported standalone Node.js and install the exact plugin and host versions.
 
 ```sh
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.8
-npm exec --yes --package=@deepseek-ai/dsh@0.2.2-rc.5 --package=pnpm@11.28.5 -- dsh --profile web
+npm exec --yes --package=@deepseek-ai/dsh@0.4.0-rc.1 --package=pnpm@11.28.5 -- dsh plugin --profile web add @guosheng_047/dsh-erp@0.1.8
+npm exec --yes --package=@deepseek-ai/dsh@0.4.0-rc.1 --package=pnpm@11.28.5 -- dsh --profile web
 ```
 
 The browser provider prepares Chromium. Linux also needs a graphical session and Chromium system libraries.
@@ -110,7 +110,7 @@ To hand the map to someone else, export a zip share pack, read the text, and sen
 
 ## How the index works
 
-The plugin is a DSH service. A standard install loads the native entry from the package root `@guosheng_047/dsh-erp`. It reuses a Browser Use provider when one is already present, and otherwise loads official Playwright MCP. Computer Use loads only when `computerUse: true` is set. That path needs the optional native Cua Driver package and the operating system's permissions. Tool results are short Markdown with a title. An OpenUI payload is added only when that host service is present. DSH 0.2.2-rc.5 does not require one.
+The plugin is a DSH service. A standard install loads the native entry from the package root `@guosheng_047/dsh-erp`. It reuses a Browser Use provider when one is already present, and otherwise loads official Playwright MCP. Computer Use loads only when `computerUse: true` is set. That path needs the optional native Cua Driver package and the operating system's permissions. Tool results are short Markdown with a title. An OpenUI payload is added only when that host service is present. DSH 0.4.0-rc.1 does not require one.
 
 A native snapshot is normalized into a `browser-learning-v1` document before it is stored, so the same import path can read it. Exploration is breadth-first and owned by the controller: `erp_learning_begin`, `erp_learning_accept`, `erp_learning_block`, `erp_learning_status`, and `erp_learning_pause`. Callers submit observations. They do not submit the next unit.
 

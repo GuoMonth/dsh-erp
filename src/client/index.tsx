@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, Input, Tag, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Tag, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-commands/remote'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -220,7 +220,7 @@ type ImportFeedback = { siteId: string }
   & ({ kind: 'pending'; fileName: string } | { kind: 'success' | 'error'; text: string })
 interface RpcResult { ok: boolean; value?: GuideValue; error?: { message?: string } }
 
-export const inject = ['slots', 'locale', 'remote', 'remote.commands']
+export const inject = ['slots', 'locale', 'remote', 'remote:commands']
 
 const STYLE = `
 .erp-assistant{box-sizing:border-box;height:100%;overflow:auto;padding:clamp(12px,3vw,32px);color:var(--dsw-alias-label-primary,inherit);font:inherit}

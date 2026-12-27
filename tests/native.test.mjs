@@ -12,9 +12,11 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools, { defineTool } from '@deepseek-ai/dsh-tools'
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import Llm, { ToolCallId } from '@deepseek-ai/dsh-llm'
-import Sessions, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionData from '@deepseek-ai/dsh-session-data-persisted'
 import Agents from '@deepseek-ai/dsh-agent'
 import Commands from '@deepseek-ai/dsh-commands'
 import Loop from '@deepseek-ai/dsh-agent-loop'
@@ -23,9 +25,7 @@ import Approval from '@deepseek-ai/dsh-user-approval'
 import Fs from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import BrowserUse from '@deepseek-ai/dsh-browser-use'
-import { BrowserUseProviderName } from '@deepseek-ai/dsh-browser-use/brand'
 import ComputerUse from '@deepseek-ai/dsh-computer-use'
-import { ComputerUseProviderName } from '@deepseek-ai/dsh-computer-use/brand'
 import * as NativeComputer from '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native'
 import * as NativeErp from '../dist/native.js'
 import * as Erp from '../dist/index.js'
@@ -57,7 +57,7 @@ test('official Browser Use reuses a Chromium sign-in across sequential Sessions,
   server.listen(0, '127.0.0.1'); await once(server, 'listening')
   const url = `http://127.0.0.1:${server.address().port}/erp/`
   const modules = new Map([
-    ['prompt', SystemPrompt], ['tools', Tools], ['executor', NativeExecutor], ['llm', Llm], ['sessions', Sessions],
+    ['prompt', SystemPrompt], ['tools', Tools], ['executor', NativeToolRegistry], ['llm', Llm], ['sessions', SessionStore], ['sessionData', PersistedSessionData],
     ['agents', Agents], ['loop', Loop], ['projections', Projections], ['approval', Approval],
     ['fs', Fs], ['workingDirectory', WorkingDirectory], ['commands', Commands], ['erp', NativeErp],
   ])
@@ -67,7 +67,7 @@ test('official Browser Use reuses a Chromium sign-in across sequential Sessions,
   const endpointPort = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]
   const config = join(root, 'cordis.json')
   await writeFile(config, JSON.stringify([...modules.keys()].map(name => ({ id: name, name,
-    config: name === 'loop' ? { agents: [] } : name === 'erp' ? {
+    config: name === 'erp' ? {
       system: { url, account: 'fixture-reader' }, dataDir: join(root, 'data'), browserEndpoint: `http://127.0.0.1:${endpointPort}`,
     } : {} }))))
   ctx.baseUrl = pathToFileURL(root).href + '/'
@@ -80,7 +80,7 @@ test('official Browser Use reuses a Chromium sign-in across sequential Sessions,
   assert.equal(status.value.browserSnapshotTool, 'mcp__playwright-mcp__browser_snapshot')
   assert.equal(status.value.browserNavigationTool, 'mcp__playwright-mcp__browser_navigate')
   assert.equal(status.value.scope, null)
-  assert.equal(ctx.tools.schemas().some(tool => tool.name === 'erp_browser_action'), false)
+  assert.equal(ctx.tools.getAll().some(tool => tool.name === 'erp_browser_action'), false)
   const site = ctx.erp.catalog.sole()
   const local = ctx.erp.catalog.client(site.id)
   const scope = site.profile.scope
@@ -169,16 +169,16 @@ test('official Browser Use reuses a Chromium sign-in across sequential Sessions,
 
 test('installed native Cua Driver exposes its catalog, reads permission status without prompting and unloads', { timeout: 30000 }, async t => {
   const ctx = new Context(); t.onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(ComputerUse); await ctx.plugin(SystemPrompt); await ctx.plugin(Tools); await ctx.plugin(NativeExecutor)
+  await ctx.plugin(ComputerUse); await ctx.plugin(PersistedSessionData); await ctx.plugin(Projections); await ctx.plugin(SystemPrompt); await ctx.plugin(Tools); await ctx.plugin(NativeToolRegistry)
   const provider = await ctx.plugin(NativeComputer)
   assert.equal(ctx.computerUse.providerName, 'cua-driver-native')
-  assert.ok(ctx.tools.schemas().some(tool => tool.name === 'cua_driver_native__get_window_state'))
+  assert.ok(ctx.tools.getAll().some(tool => tool.name === 'cua_driver_native__get_window_state'))
   const result = await executeCall(ctx.tools, { name: 'cua_driver_native__check_permissions', args: { prompt: false },
     callId: ToolCallId('native-permissions'), signal: new AbortController().signal })
   assert.equal(result.isError, false, JSON.stringify(result))
   assert.ok(result.content.some(block => block.type === 'text')); assert.ok(!result.content.some(block => block.type === 'image'))
   await provider.dispose()
-  assert.equal(ctx.computerUse.providerName, undefined); assert.deepEqual(ctx.tools.schemas(), [])
+  assert.equal(ctx.computerUse.providerName, undefined); assert.deepEqual(ctx.tools.getAll(), [])
 })
 
 test('ERP composes host decisions and reports the snapshot support of the active native providers', async t => {
@@ -194,8 +194,8 @@ test('ERP composes host decisions and reports the snapshot support of the active
       await ctx.plugin({
         inject: ['browserUse', 'computerUse', 'tools'],
         apply(scope) {
-          scope.effect(() => scope.browserUse.register(BrowserUseProviderName('stagehand-native')))
-          scope.effect(() => scope.computerUse.register(ComputerUseProviderName('cua-driver-native')))
+          scope.effect(() => scope.browserUse.register('stagehand-native'))
+          scope.effect(() => scope.computerUse.register('cua-driver-native'))
           for (const [name, read] of [
             ['stagehand_observe', () => 'Stagehand fixture result'],
             ['cua_driver_native__get_window_state', () => `- button "Window ${++windowNumber}"`],
@@ -219,9 +219,9 @@ test('ERP composes host decisions and reports the snapshot support of the active
   let disposeAgent
   t.onTestFinished(async () => { await disposeAgent?.(); await host?.dispose(); await rm(root, { recursive: true, force: true }) })
   host = await mount(fixture, undefined, { browserMode: 'native', dataDir: root, system: { url: 'https://erp.example/app/' } })
-  await host.ctx.plugin(Sessions)
+  await host.ctx.plugin(SessionStore)
   await host.ctx.plugin(Agents)
-  await host.ctx.plugin(Loop, { agents: [] })
+  await host.ctx.plugin(Loop)
   const site = host.ctx.erp.catalog.sole()
   const { agent, dispose } = await host.ctx.agents.create({ sessionId: SessionId('native-policy'), meta: { cwd: site.workspaceDir } })
   disposeAgent = dispose

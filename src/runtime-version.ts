@@ -1,4 +1,4 @@
-export const DSH_TARGET = '0.2.2-rc.5'
+export const DSH_TARGET = '0.4.0-rc.1'
 
 export function assertRuntime({ node: version, electron }: { node: string; electron?: string } = process.versions): void {
   // DSH RC5 Desktop pins Electron 44.7.0, which embeds Node 24.21.0.

@@ -109,7 +109,7 @@ test('the installed tool catalog has no model-supplied frontier and the prompt c
   const root = await mkdtemp(join(tmpdir(), 'erp-bfs-catalog-'))
   const host = await mount(plugin, undefined, { dataDir: join(root, 'data') })
   t.onTestFinished(async () => { await host.dispose(); await rm(root, { recursive: true, force: true }) })
-  const names = host.ctx.tools.schemas().map(tool => tool.name)
+  const names = host.ctx.tools.getAll().map(tool => tool.name)
   for (const retired of ['erp_learning_start', 'erp_learning_extend', 'erp_learning_finish_unit']) assert.equal(names.includes(retired), false)
   for (const name of ['erp_learning_begin', 'erp_learning_accept', 'erp_index_read']) assert.equal(names.includes(name), true)
   assert.match(renderPrompt(await host.ctx.systemPrompt.assemble()), /depth 3/)
