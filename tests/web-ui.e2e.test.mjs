@@ -1,4 +1,4 @@
-// Real DSH 0.2.2-rc.5 web UI, no model configured.
+// Real DSH 0.4.0-rc.1 web UI, no model configured.
 // Host command execution is independent of model selection.
 import { expect, test } from 'vitest'
 import assert from 'node:assert/strict'

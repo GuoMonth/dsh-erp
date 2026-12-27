@@ -31,7 +31,7 @@ await build({
   outfile: fileURLToPath(new URL('../dist/client.js', import.meta.url)),
   bundle: true, format: 'cjs', platform: 'browser', target: 'es2022', jsx: 'automatic', sourcemap: true, charset: 'utf8',
   external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@deepseek-ai/cordis',
-    '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-dockkit',
+    '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-slots/client', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-primitives/client', '@deepseek-ai/dsh-client-ui-dockkit', '@deepseek-ai/dsh-client-ui-dockkit/client',
     '@deepseek-ai/dsh-client-store'],
   define: { 'process.env.NODE_ENV': '"production"' },
   banner: { js: `window.__ModuleLoader__.load({ id: ${JSON.stringify(clientId)}, factory: (require) => { var module = { exports: {} }; var exports = module.exports;` },

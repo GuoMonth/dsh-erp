@@ -5,13 +5,14 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LlmAdapter } from '@deepseek-ai/dsh-llm'
-import Sessions, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import Agents from '@deepseek-ai/dsh-agent'
 import Loop from '@deepseek-ai/dsh-agent-loop'
 import * as plugin from '../dist/index.js'
 import { mount, exercise } from './harness.mjs'
 
-test('real DSH 0.2.2-rc.5 tools, model service, schema and unload lifecycle', async () => { await exercise(plugin) })
+test('real DSH 0.4.0-rc.1 tools, model service, schema and unload lifecycle', async () => { await exercise(plugin) })
 test('cancelling execution worker leaves independent durable storage usable', async t => {
   const root = await mkdtemp(join(tmpdir(), 'erp-isolation-'))
   const host = await mount(plugin, undefined, { dataDir: join(root, 'data') })
@@ -41,9 +42,9 @@ test('plugin can be disabled and reloaded with a fresh worker', async t => {
 test('host approval grants once, rejects and leaves an audit trail', async t => {
   const host = await mount(plugin)
   t.onTestFinished(() => host.dispose())
-  await host.ctx.plugin(Sessions)
+  await host.ctx.plugin(SessionStore)
   await host.ctx.plugin(Agents)
-  await host.ctx.plugin(Loop, { agents: [] })
+  await host.ctx.plugin(Loop)
   const created = await host.ctx.agents.create({ sessionId: SessionId('approval-probe'), meta: { cwd: process.cwd() } })
   t.onTestFinished(() => created.dispose())
   await created.agent.whenIdle()

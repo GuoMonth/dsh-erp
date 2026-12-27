@@ -15,4 +15,4 @@
 - 区分查询失败、未知结果和有效的空结果。只捕获当前层能处理的错误，包装错误时保留 `cause`。Promise 应等待、返回或显式处理拒绝。可独立执行的操作可以并行，依赖顺序和清理顺序保持明确。
 - 回归测试通过入口验证可观察的结果、状态和错误。在外部边界使用夹具或替身，保留断言的约束力度。评审时只保留当前需求需要的改动。
 
-规则参考 [DSH 0.2.2-rc.5](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5)、[Clean TypeScript](https://github.com/hikariming/anti-slop/blob/9198178bd68c9c50e7a009794c33c40214bcf197/skills/clean-typescript/SKILL.md) 和 [Writing clean code](https://github.com/hikariming/anti-slop/blob/9198178bd68c9c50e7a009794c33c40214bcf197/skills/writing-clean-code/SKILL.md)。
+规则参考 [DSH 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.0-rc.1)、[Clean TypeScript](https://github.com/hikariming/anti-slop/blob/9198178bd68c9c50e7a009794c33c40214bcf197/skills/clean-typescript/SKILL.md) 和 [Writing clean code](https://github.com/hikariming/anti-slop/blob/9198178bd68c9c50e7a009794c33c40214bcf197/skills/writing-clean-code/SKILL.md)。

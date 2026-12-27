@@ -5,7 +5,9 @@ import { chromium } from 'playwright'
 import { Context } from '@deepseek-ai/cordis'
 import ComputerUse from '@deepseek-ai/dsh-computer-use'
 import Tools from '@deepseek-ai/dsh-tools'
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import PersistedSessionData from '@deepseek-ai/dsh-session-data-persisted'
+import Projections from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as Native from '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
@@ -18,7 +20,7 @@ test('native Cua observes a real X11 window, clicks in background and reobserves
     const ctx = new Context()
     let server, browser
     t.onTestFinished(async () => { await ctx.fiber.dispose(); await browser?.close(); await server?.close() })
-    await ctx.plugin(ComputerUse); await ctx.plugin(Tools); await ctx.plugin(SystemPrompt); await ctx.plugin(NativeExecutor); await ctx.plugin(Native)
+    await ctx.plugin(ComputerUse); await ctx.plugin(PersistedSessionData); await ctx.plugin(Projections); await ctx.plugin(SystemPrompt); await ctx.plugin(Tools); await ctx.plugin(NativeToolRegistry); await ctx.plugin(Native)
     let sequence = 0
     const run = (name, args = {}) => executeCall(ctx.tools, { name: `cua_driver_native__${name}`, args,
       signal: new AbortController().signal, callId: ToolCallId(`desktop-${++sequence}`) })

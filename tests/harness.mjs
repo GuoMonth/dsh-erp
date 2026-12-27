@@ -6,8 +6,9 @@ import { chromium } from 'playwright'
 import { Context } from '@deepseek-ai/cordis'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools from '@deepseek-ai/dsh-tools'
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import Llm, { LlmAdapter, ToolCallId } from '@deepseek-ai/dsh-llm'
+import PersistedSessionData from '@deepseek-ai/dsh-session-data-persisted'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import Approval from '@deepseek-ai/dsh-user-approval'
 
@@ -40,11 +41,12 @@ export async function mount(plugin, adapter = new ProbeAdapter(), config = {}) {
   const ctx = new Context()
   const fibers = []
   try {
+    fibers.push(await ctx.plugin(PersistedSessionData))
+    fibers.push(await ctx.plugin(Projections))
     fibers.push(await ctx.plugin(SystemPrompt))
     fibers.push(await ctx.plugin(Tools))
-    fibers.push(await ctx.plugin(NativeExecutor))
+    fibers.push(await ctx.plugin(NativeToolRegistry))
     fibers.push(await ctx.plugin(Llm))
-    fibers.push(await ctx.plugin(Projections))
     fibers.push(await ctx.plugin(Approval))
     fibers.push(await ctx.plugin(Object.assign(inner => {
       inner.llm.registerAdapter(['erp-test'], adapter)
@@ -71,7 +73,7 @@ export async function exercise(plugin) {
     const status = await host.run('erp_runtime_status')
     assert.equal(status.isError, false, JSON.stringify(status))
     assert.notEqual(status.value.pid, process.pid)
-    assert.equal(host.ctx.erp.diagnostics().dsh, '0.2.2-rc.5')
+    assert.equal(host.ctx.erp.diagnostics().dsh, '0.4.0-rc.1')
     const model = await host.run('erp_model_probe', { provider: 'erp-test', model: 'fixture' })
     assert.equal(model.isError, false, JSON.stringify(model))
     assert.equal(model.value, 'ERP_MODEL_OK')

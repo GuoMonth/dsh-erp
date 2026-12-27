@@ -21,12 +21,12 @@ test('the client bundle registers ERP 助手 and opens the official sidebar brow
     seen.add(spec)
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null, Fragment: Symbol.for('react.fragment') }
-    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: () => null, Input: () => null }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives/client') return { Button: () => null, Input: () => null }
     throw new Error(`unexpected require ${spec}`)
   })
-  assert.deepEqual([...seen].sort(), ['@deepseek-ai/dsh-client-ui-primitives', 'react', 'react/jsx-runtime'])
+  assert.deepEqual([...seen].sort(), ['@deepseek-ai/dsh-client-ui-primitives/client', 'react', 'react/jsx-runtime'])
   assert.equal(typeof exports.apply, 'function')
-  assert.equal(exports.inject.join(','), 'slots,locale,remote,remote.commands')
+  assert.equal(exports.inject.join(','), 'slots,locale,remote,remote:commands')
   const dict = {}
   let lang = 'zh'
   let evidence
@@ -368,7 +368,7 @@ test('the guide panel is cards and the share pack control is not the browser fil
   const exports = registered.factory(spec => {
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: Symbol.for('react.fragment') }
-    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props), Input: props => element('input', props) }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives/client') return { Button: props => element('button', props), Input: props => element('input', props) }
     throw new Error(`unexpected require ${spec}`)
   })
   const dict = {}
@@ -503,7 +503,7 @@ test('login and explore actions use the exact DSH session without editing the co
   const bundle = registered.factory(spec => {
     if (spec === 'react') return react
     if (spec === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: Symbol.for('react.fragment') }
-    if (spec === '@deepseek-ai/dsh-client-ui-primitives') return { Button: props => element('button', props), Input: props => element('input', props) }
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives/client') return { Button: props => element('button', props), Input: props => element('input', props) }
     throw new Error(`unexpected require ${spec}`)
   })
   const dict = {}
