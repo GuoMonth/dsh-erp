@@ -215,7 +215,13 @@ interface ClientCtx extends Pick<Context, 'remote'> {
 }
 
 interface ListedSite extends OpenSite { name: string }
-interface GuideValue { sites: ListedSite[]; lastOpenedId?: string; nativeBrowser?: boolean; pack?: { fileName: string; bytes: string }; imported?: { warnings: string[] } }
+interface GuideValue {
+  sites: ListedSite[]
+  lastOpenedId?: string
+  nativeBrowser?: boolean
+  pack?: { fileName: string; bytes: string }
+  imported?: { warnings: string[] }
+}
 type ImportFeedback = { siteId: string }
   & ({ kind: 'pending'; fileName: string } | { kind: 'success' | 'error'; text: string })
 interface RpcResult { ok: boolean; value?: GuideValue; error?: { message?: string } }
@@ -384,7 +390,7 @@ const emptySubscribe = () => () => {}
 
 /** Cordis `get` returns `undefined` for a service this fiber did not inject. */
 function readService(ctx: ClientCtx, name: string): unknown {
-  return (ctx.get as (service: string, strict?: boolean) => unknown).call(ctx, name, false)
+  return ctx.get(name)
 }
 
 function canPreviewSite(ctx: ClientCtx): boolean {
@@ -409,13 +415,13 @@ function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnap
   const sessions = readService(ctx, 'sessions') as ISessions | undefined
   const sessionList = sessions?.list
   const sessionSummary = useSyncExternalStore(
-    sessionList?.subscribe ?? emptySubscribe,
+    sessionList ? listener => sessionList.subscribe(listener) : emptySubscribe,
     () => sessionList?.getSnapshot().byId[sessionId],
   )
   useEffect(() => {
     if (!sessionSummary || sessionSummary.origin === 'subagent') return
     let active = true
-    void guideOf(ctx, { op: 'list' }).then(value => {
+    void guideOf(ctx, { op: 'list' }).then((value) => {
       if (active && (value.sites.some(item => item.sessionId === sessionId) || sessionEntry(value.sites, sessionSummary.cwd))) {
         setSite({ nativeBrowser: value.nativeBrowser === true })
       }
@@ -465,7 +471,7 @@ function BrowserDock({ ctx, session, t }: { ctx: ClientCtx; session: SessionSnap
     {nativeBrowser !== undefined ? <Tag tone="info" className="policy">{t('approvalPolicy')}</Tag> : null}
     {state?.previewUnavailable ? <p role="status">{t('browser')}</p> : null}
     {pending || state?.note ? <p role="status">{pending ? t(pending) : state?.note}</p> : null}
-    {nativeBrowser ? <details open={toolsOpen} onToggle={event => setToolsOpen(event.currentTarget.open)}>
+    {nativeBrowser ? <details open={toolsOpen} onToggle={(event) => { setToolsOpen(event.currentTarget.open) }}>
       <summary>{t('browserTools')}</summary>
       <p>{t('exploreHint')}</p>
       <div className="erp-browser-actions">
@@ -536,7 +542,7 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
   useEffect(() => {
     if (loadState !== 'loading') return
     let alive = true
-    guideOf(ctx, { op: 'list' }).then(value => {
+    guideOf(ctx, { op: 'list' }).then((value) => {
       if (!alive) return
       applyGuide(value)
       setLoadState('ready')
@@ -562,7 +568,7 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
     if (issue) { setError(message(t, new Error(issue))); return }
     const bookmark = normalizeBookmark(url)
     if (!editing) {
-      const existing = sites.find(site => {
+      const existing = sites.find((site) => {
         try { return normalizeBookmark(site.entryUrl).entryUrl === bookmark.entryUrl }
         catch { return false }
       })
@@ -605,7 +611,9 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
       if (!layout || !sessions || !uiWorkspace || !sidebar) throw new Error('ERP_WORKSPACE_UNAVAILABLE')
       let previewUnavailable = false
       const sessionId = await openErpSite({
-        layout, sessions, uiWorkspace, sidebar, ...(conversation ? { conversation } : {}), ...(hostWorkspaces ? { workspaces: hostWorkspaces } : {}),
+        layout, sessions, uiWorkspace, sidebar,
+        ...(conversation ? { conversation } : {}),
+        ...(hostWorkspaces ? { workspaces: hostWorkspaces } : {}),
         bind: async (siteId, sessionId) => { await guideOf(ctx, { op: 'bind', siteId, sessionId }) },
         previewUnavailable: () => { previewUnavailable = true },
       }, site, { fresh, preview: canPreviewSite(ctx),
@@ -727,9 +735,9 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
           <li>{t('setupLogin')}</li>
           <li>{t('setupExplore')}</li>
         </ol> : <h2>{editing ? t('edit') : t('addSite')}</h2>}
-        <form onSubmit={event => { void submit(event) }} autoComplete="off">
-          <label>{t('url')}<Input ref={urlRef} value={url} onChange={event => setUrl(event.target.value)} type="url" inputMode="url" required autoComplete="off" disabled={busy} /></label>
-          <label>{t('name')}<Input value={name} onChange={event => setName(event.target.value)} autoComplete="off" placeholder={t('nameHint')} disabled={busy} /></label>
+        <form onSubmit={(event) => { void submit(event) }} autoComplete="off">
+          <label>{t('url')}<Input ref={urlRef} value={url} onChange={(event) => { setUrl(event.target.value) }} type="url" inputMode="url" required autoComplete="off" disabled={busy} /></label>
+          <label>{t('name')}<Input value={name} onChange={(event) => { setName(event.target.value) }} autoComplete="off" placeholder={t('nameHint')} disabled={busy} /></label>
           <div className="actions form-actions">
             <Button type="submit" variant="primary" disabled={busy || !url.trim()}>{busy ? t('saving') : editing ? t('save') : t('add')}</Button>
             {!firstRun ? <Button type="button" disabled={busy} onClick={() => {
@@ -741,7 +749,7 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
         <p className="meta">{editing ? t('editHint') : t('firstHint')}</p>
       </div> : null}
       {orderedSites.length ? <ul className="sites">
-        {orderedSites.map(site => {
+        {orderedSites.map((site) => {
           const recent = site.id === current?.id
           const canContinue = recent && Boolean(site.sessionId)
           return <li className={canContinue ? 'card current' : 'card'} key={site.id}>
@@ -765,31 +773,31 @@ function Guide({ ctx, t }: { ctx: ClientCtx; t: (key: string) => string }) {
                 <Button size="sm" type="button" disabled={busy} onClick={() => { edit(site) }}>{t('edit')}</Button>
                 <Button size="sm" type="button" title={t('removeHint')} disabled={busy} onClick={() => { void remove(site.id) }}>{t('remove')}</Button>
               </div>
-            {canContinue ? <div className={dragOver ? 'drop over' : 'drop'} onDragEnter={enterDrag} onDragOver={allowDrag} onDragLeave={leaveDrag} onDrop={acceptDrop}>
-              <div className="drop-copy">
-                <strong>{t('importPack')}</strong>
-                <p className="meta">{t('importDrop')}</p>
-                {importForCurrent?.kind === 'pending' ? <p className="meta" role="status">{t('importing')} {importForCurrent.fileName}</p> : null}
-                {importForCurrent?.kind === 'success' ? <p className="meta" role="status">{importForCurrent.text}</p> : null}
-                {importForCurrent?.kind === 'error' ? <p className="error" role="alert">{importForCurrent.text}</p> : null}
-              </div>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => { fileRef.current?.click() }}>{t('chooseZip')}</Button>
-              <input
-                ref={fileRef}
-                className="file-input"
-                type="file"
-                accept=".zip,application/zip"
-                tabIndex={-1}
-                aria-hidden="true"
-                disabled={busy}
-                onChange={event => {
-                  const input = event.currentTarget
-                  const file = input.files?.[0]
-                  input.value = ''
-                  pickPack(file)
-                }}
-              />
-            </div> : null}
+              {canContinue ? <div className={dragOver ? 'drop over' : 'drop'} onDragEnter={enterDrag} onDragOver={allowDrag} onDragLeave={leaveDrag} onDrop={acceptDrop}>
+                <div className="drop-copy">
+                  <strong>{t('importPack')}</strong>
+                  <p className="meta">{t('importDrop')}</p>
+                  {importForCurrent?.kind === 'pending' ? <p className="meta" role="status">{t('importing')} {importForCurrent.fileName}</p> : null}
+                  {importForCurrent?.kind === 'success' ? <p className="meta" role="status">{importForCurrent.text}</p> : null}
+                  {importForCurrent?.kind === 'error' ? <p className="error" role="alert">{importForCurrent.text}</p> : null}
+                </div>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => { fileRef.current?.click() }}>{t('chooseZip')}</Button>
+                <input
+                  ref={fileRef}
+                  className="file-input"
+                  type="file"
+                  accept=".zip,application/zip"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const input = event.currentTarget
+                    const file = input.files?.[0]
+                    input.value = ''
+                    pickPack(file)
+                  }}
+                />
+              </div> : null}
             </details>
           </li>
         })}
@@ -815,9 +823,9 @@ export function apply(ctx: ClientCtx): void {
   })
   const t = ctx.locale.bind(NS)
   const host = ctx as ClientCtx & { inject?(names: string[], plugin: (scope: ClientCtx) => void): void }
-  if (host.inject) host.inject(['commandUi'], scope => { registerSlash(scope, t) })
+  if (host.inject) host.inject(['commandUi'], (scope) => { registerSlash(scope, t) })
   else registerSlash(ctx, t)
-  host.inject?.(['uiConversation'], scope => {
+  host.inject?.(['uiConversation'], (scope) => {
     const conversation = readService(scope, 'uiConversation') as Context['uiConversation'] | undefined
     if (!conversation) return
     conversation.events.register(evidenceDefinition)

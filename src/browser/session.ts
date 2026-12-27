@@ -31,7 +31,14 @@ export class BrowserSession {
   private readonly inputBinding = `erp_input_${randomUUID().replaceAll('-', '')}`
   private readonly targets = new SnapshotTargets()
 
-  constructor(private readonly options: { directory: string; headless?: boolean; sandbox?: boolean; readPolicyFile?: string; prepare?: typeof prepareBrowser; progress?: BrowserProgress }) {}
+  constructor(private readonly options: {
+    directory: string
+    headless?: boolean
+    sandbox?: boolean
+    readPolicyFile?: string
+    prepare?: typeof prepareBrowser
+    progress?: BrowserProgress
+  }) {}
 
   status(): BrowserStatus {
     if (this.state === 'observing' && Date.now() >= this.grantUntil) this.pause('observation-grant-expired')
@@ -83,12 +90,12 @@ export class BrowserSession {
       await context.exposeBinding(this.inputBinding, () => { this.pause('human-input') })
       await context.addInitScript(({ binding }) => {
         for (const name of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
-          addEventListener(name, event => {
+          addEventListener(name, (event) => {
             if (event.isTrusted) void (globalThis as unknown as Record<string, () => Promise<void>>)[binding]?.()
           }, { capture: true, passive: true })
         }
       }, { binding: this.inputBinding })
-      context.on('page', page => this.watch(page))
+      context.on('page', (page) => { this.watch(page) })
       for (const page of context.pages()) this.watch(page)
       // The human navigates and logs in. Never restore an observation grant from profile storage.
       this.pause('manual-login-required')
@@ -221,7 +228,8 @@ export class BrowserSession {
     await this.checkLogin(page)
     if (input.revision !== this.revision || this.readGrant !== grant || Date.now() >= Date.parse(grant.expiresAt)) throw new BrowserError('READ_GRANT_INVALID')
     const controller = new AbortController(); this.readController = controller
-    const combined = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(Math.max(1, Math.min(12_000, Date.parse(grant.expiresAt) - Date.now())))])
+    const timeoutMs = Math.max(1, Math.min(12_000, Date.parse(grant.expiresAt) - Date.now()))
+    const combined = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(timeoutMs)])
     grant.remaining-- // A failed or cancelled attempt consumes its slot; never retry automatically.
     try {
       const capture = await navigateRead(page.context(), view, input.routeId, input, combined, () => this.pause('human-input'))

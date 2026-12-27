@@ -47,10 +47,14 @@ export class WorkerClient {
     try { this.options.onEvent?.(event) } catch { /* Diagnostics cannot break cleanup. */ }
   }
 
+  private assertOpen(): void {
+    if (this.closed) throw new WorkerError('WORKER_CLOSED')
+  }
+
   private async start(): Promise<void> {
-    if (this.closed) throw new WorkerError('WORKER_CLOSED')
+    this.assertOpen()
     if (this.stopping) await this.stopped
-    if (this.closed) throw new WorkerError('WORKER_CLOSED')
+    this.assertOpen()
     if (this.starting) return this.starting
     if (this.child) return
     // Explicit allowlist: do not inherit provider keys, NODE_OPTIONS or preload hooks.
@@ -71,12 +75,12 @@ export class WorkerClient {
       env, execArgv: [], stdio: ['ignore', 'ignore', 'ignore', 'ipc'], serialization: 'json',
     })
     this.child = child
-    this.stopped = new Promise(resolve => { this.stopResolve = resolve })
+    this.stopped = new Promise((resolve) => { this.stopResolve = resolve })
     this.starting = new Promise<void>((resolve, reject) => {
       this.rejectStartup = reject
       let ready = false
       const timer = setTimeout(() => { void this.terminate(new WorkerError('WORKER_START_TIMEOUT')) }, 10_000)
-      child.once('close', () => clearTimeout(timer))
+      child.once('close', () => { clearTimeout(timer) })
       child.on('message', (raw: unknown) => {
         if (this.child !== child || this.stopping) return
         let message
@@ -118,7 +122,7 @@ export class WorkerClient {
 
   private send(message: Request): void {
     if (!this.child?.connected) throw new WorkerError('WORKER_DISCONNECTED')
-    this.child.send(message, error => {
+    this.child.send(message, (error) => {
       if (error) void this.terminate(new WorkerError('WORKER_DISCONNECTED'))
     })
   }
@@ -149,7 +153,7 @@ export class WorkerClient {
       await this.start()
       signal.removeEventListener('abort', abortStart)
       signal.throwIfAborted()
-      if (this.closed) throw new WorkerError('WORKER_CLOSED')
+      this.assertOpen()
       return await new Promise<unknown>((resolve, reject) => {
         const id = randomUUID()
         const started = performance.now()
@@ -161,8 +165,8 @@ export class WorkerClient {
           try { this.send({ v: PROTOCOL, kind: 'cancel', id }) } catch { /* Kill below. */ }
           cancelTimer = setTimeout(() => { void this.terminate(new WorkerError(code)) }, payload.kind === 'browser' ? 3000 : 300)
         }
-        const onAbort = () => cancel('CANCELLED')
-        const timer = setTimeout(() => cancel('WORKER_TIMEOUT'), timeoutMs)
+        const onAbort = () => { cancel('CANCELLED') }
+        const timer = setTimeout(() => { cancel('WORKER_TIMEOUT') }, timeoutMs)
         this.pending = { id, finish: (error, value) => {
           clearTimeout(timer)
           clearTimeout(cancelTimer)

@@ -19,7 +19,11 @@ export function loggedInUiVisible(snapshot: string | undefined): boolean {
   if (!snapshot?.trim()) return false
   if (loginText(snapshot)) return false
   try {
-    const parsed = JSON.parse(snapshot) as { title?: string; controls?: { kind?: string; group?: string; name?: string; inputType?: string }[]; frames?: { text?: string; title?: string }[] }
+    const parsed = JSON.parse(snapshot) as {
+      title?: string
+      controls?: { kind?: string; group?: string; name?: string; inputType?: string }[]
+      frames?: { text?: string; title?: string }[]
+    }
     const controls = parsed.controls ?? []
     if (controls.some(control => control.inputType === 'password' || /password/i.test(control.name ?? ''))) return false
     const title = [parsed.title, ...(parsed.frames ?? []).map(frame => `${frame.title ?? ''} ${frame.text ?? ''}`)].join(' ')
@@ -43,7 +47,10 @@ function outcome(view: ExplorationView, pausedUntilLogin: boolean): ExploreOutco
  * Start the controller-owned depth-3 round and persist it immediately.
  * Without a visible logged-in page the round pauses and is not marked complete.
  */
-export async function startExplore(runtime: LearningRuntime, scope: Scope, signal: AbortSignal, observation?: { id: string; text: string }, replace = false): Promise<ExploreOutcome> {
+export async function startExplore(
+  runtime: LearningRuntime, scope: Scope, signal: AbortSignal,
+  observation?: { id: string; text: string }, replace = false,
+): Promise<ExploreOutcome> {
   let view = await runtime.status(scope, EXPLORE_ID, signal)
   if (replace && view) view = await runtime.begin(scope, EXPLORE_ID, signal, view.version)
   else if (!view) view = await runtime.begin(scope, EXPLORE_ID, signal)

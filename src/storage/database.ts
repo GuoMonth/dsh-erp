@@ -118,7 +118,10 @@ export class StoreDatabase {
       throw new StorageError('STORAGE_OPEN_FAILED')
     }
   }
-  close(): void { if (this.db?.isOpen) this.db.close() }
+  close(): void {
+    const db = this.db as DatabaseSync | undefined
+    if (db?.isOpen) db.close()
+  }
   private transaction<T>(action: () => T): T {
     this.db.exec('BEGIN IMMEDIATE')
     try { const result = action(); this.db.exec('COMMIT'); return result }
@@ -217,7 +220,10 @@ export class StoreDatabase {
       this.db.prepare(`INSERT INTO index_nodes(scope,id,round_id,level,parent_id,title,summary,leaf_count,record_version) VALUES(?,?,?,?,?,?,?,?,?)
         ON CONFLICT(scope, id) DO UPDATE SET round_id=excluded.round_id, level=excluded.level, parent_id=excluded.parent_id,
           title=excluded.title, summary=excluded.summary, leaf_count=excluded.leaf_count, record_version=excluded.record_version`)
-        .run(scope, record.id, input.id, summary.level, summary.parentId ?? null, record.name, record.description, leaves.length, record.version)
+        .run(
+          scope, record.id, input.id, summary.level, summary.parentId ?? null,
+          record.name, record.description, leaves.length, record.version,
+        )
       this.db.prepare('DELETE FROM index_leaves WHERE scope=? AND node_id=?').run(scope, record.id)
       const insert = this.db.prepare('INSERT INTO index_leaves(scope,node_id,record_id,ordinal) VALUES(?,?,?,?)')
       leaves.forEach((leafId, ordinal) => insert.run(scope, record.id, leafId, ordinal))
@@ -246,7 +252,7 @@ export class StoreDatabase {
     const leafRows = this.db.prepare('SELECT record_id FROM index_leaves WHERE scope=? AND node_id=? AND record_id>? ORDER BY record_id LIMIT ?')
       .all(scope, nodeId, input.after, input.limit + 1)
     const selected = leafRows.slice(0, input.limit)
-    const items = selected.map(row => {
+    const items = selected.map((row) => {
       const payload = this.db.prepare('SELECT r.payload FROM knowledge_records n JOIN knowledge_revisions r USING(scope,id,version) WHERE n.scope=? AND n.id=?').get(scope, String(row.record_id))
       if (!payload) throw new StorageError('INDEX_LEAF_MISSING')
       const record = JSON.parse(String(payload.payload)) as { id: string; kind: Output<'indexRead'>['leaves']['items'][number]['kind']; name: string; stage: Output<'indexRead'>['leaves']['items'][number]['stage']; version: number; description: string }
@@ -260,7 +266,7 @@ export class StoreDatabase {
   private search(input: Input<'search'>): Output<'search'> {
     if (!input.query.trim() || input.query.length > 500 || input.limit < 1 || input.limit > 100) throw new StorageError('INVALID_SEARCH')
     const scope = scopeKey(input.scope)
-    const rows = [...input.query].length >= 3
+    const rows = Array.from(input.query).length >= 3
       ? this.db.prepare('SELECT o.payload FROM observations_fts f JOIN observations o ON o.id=f.id WHERE observations_fts MATCH ? AND o.scope=? ORDER BY o.id LIMIT ?').all(`"${input.query.replaceAll('"', '""')}"`, scope, input.limit)
       : this.db.prepare("SELECT payload FROM observations WHERE scope=? AND instr(lower(json_extract(payload,'$.title') || ' ' || json_extract(payload,'$.text')),lower(?))>0 ORDER BY id LIMIT ?").all(scope, input.query, input.limit)
     return rows.map(row => JSON.parse(String(row.payload)) as Output<'observe'>)
@@ -311,7 +317,8 @@ export class StoreDatabase {
   private restore(input: Input<'restore'>): true {
     const source = join(this.directory, 'backups', checkedId(input.backupId))
     const manifest = JSON.parse(Buffer.from(plainFile(join(source, 'manifest.json'))).toString('utf8')) as { format: number; schemaVersion: number; databaseHash: string; evidence: string[] }
-    if (manifest.format !== 1 || !Number.isInteger(manifest.schemaVersion) || manifest.schemaVersion < 1 || manifest.schemaVersion > SCHEMA_VERSION
+    if (manifest.format !== 1 || !Number.isInteger(manifest.schemaVersion)
+      || manifest.schemaVersion < 1 || manifest.schemaVersion > SCHEMA_VERSION
       || !Array.isArray(manifest.evidence) || manifest.evidence.some(h => typeof h !== 'string' || !HASH.test(h))
       || sha(plainFile(join(source, 'store.sqlite'))) !== manifest.databaseHash) throw new StorageError('BACKUP_INVALID')
     if (!input.destination.startsWith('/') && !/^[A-Z]:[/\\]/i.test(input.destination)) throw new StorageError('LOCAL_DATA_DIRECTORY_REQUIRED')
@@ -369,7 +376,7 @@ export class StoreDatabase {
       case 'indexRead': output = this.indexRead(input as Input<'indexRead'>); break
       case 'rebuildIndex': this.transaction(() => {
         this.db.exec("DELETE FROM observations_fts; INSERT INTO observations_fts(id,title,text) SELECT id,json_extract(payload,'$.title'),json_extract(payload,'$.text') FROM observations;")
-        this.db.exec("DELETE FROM knowledge_fts; INSERT INTO knowledge_fts(scope,id,text) SELECT scope,id,search_text FROM knowledge_records;")
+        this.db.exec('DELETE FROM knowledge_fts; INSERT INTO knowledge_fts(scope,id,text) SELECT scope,id,search_text FROM knowledge_records;')
       }); output = true; break
     }
     validate(method, 'output', output)

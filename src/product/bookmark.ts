@@ -1,7 +1,10 @@
 const CALLBACK = new Set(['callback', 'oauth', 'authorize', 'oidc', 'saml', 'sso', 'redirect'])
 const RECORD = new Set(['record', 'records', 'document', 'documents', 'doc', 'invoice', 'invoices', 'order', 'orders', 'form', 'view', 'edit', 'report', 'reports', 'download', 'attachment', 'attachments', 'content', 'object', 'objects', 'item', 'items', 'detail', 'details'])
 const LOGIN = new Set(['login', 'signin', 'sign-in', 'log-in', 'logon', 'logout'])
-const ONE_TIME_KEY = /^(?:access_token|refresh_token|id_token|token|code|state|ticket|nonce|session|error|error_description|expires_in|auth|authorization)$/i
+const ONE_TIME_KEY = new RegExp(
+  '^(?:access_token|refresh_token|id_token|token|code|state|ticket|nonce|session|error|error_description|expires_in|auth|authorization)$',
+  'i',
+)
 
 export interface Bookmark { entryUrl: string; baseUrl: string }
 

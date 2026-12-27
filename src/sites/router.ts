@@ -40,7 +40,9 @@ export class RoutedStorage {
   }
   call<K extends Method>(method: K, input: Input<K>, signal?: AbortSignal): Promise<Output<K>> {
     const routed = this.catalog.route(sessionHint(), scopeOf(input))
-    const invoke = routed.client.call.bind(routed.client) as unknown as (method: K, input: Input<K>, signal?: AbortSignal) => Promise<Output<K>>
+    const invoke = routed.client.call.bind(routed.client) as unknown as (
+      method: K, input: Input<K>, signal?: AbortSignal,
+    ) => Promise<Output<K>>
     return invoke(method, input, signal)
   }
   dispose(): Promise<void> { return this.catalog.dispose() }

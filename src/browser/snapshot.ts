@@ -89,7 +89,8 @@ export class SnapshotTargets {
         const body = await frame.evaluate(() => {
           const clean = (s: string) => s.replace(/(?:password|passwd|token|secret|authorization|cookie)\s*[:=]\s*\S+/gi, '[redacted]')
             .replace(/\bBearer\s+\S+/gi, '[redacted]').replace(/\bsk-[a-zA-Z0-9_-]{16,}/g, '[redacted]').replace(/[A-Za-z0-9_+\/-]{40,}/g, '[redacted]')
-          const walker = document.createTreeWalker(document.body ?? document.documentElement, NodeFilter.SHOW_TEXT)
+          const root = (document.body as HTMLElement | null) ?? document.documentElement
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
           let node: Node | null, count = 0, text = ''
           while ((node = walker.nextNode()) && count++ < 15000 && text.length < 30000) {
             const parent = node.parentElement
@@ -101,7 +102,10 @@ export class SnapshotTargets {
             }
             if (shown && node.textContent?.trim()) text += node.textContent.trim() + '\n'
           }
-          return { title: clean(document.title).slice(0, 400), text: clean(text).slice(0, 30000), truncated: count >= 15000 || text.length >= 30000 }
+          return {
+            title: clean(document.title).slice(0, 400), text: clean(text).slice(0, 30000),
+            truncated: count >= 15000 || text.length >= 30000,
+          }
         })
         result.frames.push({ url: cleanUrl(frame.url()), title: body.title, text: body.text })
         if (frame === page.mainFrame()) result.title = body.title
@@ -127,8 +131,9 @@ export class SnapshotTargets {
   }
   async act(page: Page, base: URL, input: BrowserAction, signal: AbortSignal): Promise<void> {
     const current = this.current, target = this.targets.get(input.ref)
-    if (!current || !target || input.snapshotId !== current.snapshotId || input.sessionId !== current.sessionId || input.revision !== current.revision
-      || Date.now() >= current.until || page.url() !== current.url) throw new BrowserError('BROWSER_STALE_TARGET: take a fresh snapshot')
+    if (!current || !target || input.snapshotId !== current.snapshotId || input.sessionId !== current.sessionId
+      || input.revision !== current.revision || Date.now() >= current.until
+      || page.url() !== current.url) throw new BrowserError('BROWSER_STALE_TARGET: take a fresh snapshot')
     if (!input.reason.trim() || input.reason.length > 1000 || (input.value?.length ?? 0) > 2000) throw new BrowserError('BROWSER_ACTION_LIMIT')
     signal.throwIfAborted()
     const data = await target.handle.evaluate(describe)

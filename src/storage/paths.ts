@@ -18,7 +18,7 @@ export function privateDirectory(path: string): string {
     throw new StorageError('SYNC_DIRECTORY_UNSUPPORTED')
   }
   if (process.platform === 'linux') {
-    const type = Number(statfsSync(actual).type) >>> 0
+    const type = statfsSync(actual).type >>> 0
     if ([0x6969, 0x517b, 0xff534d42].includes(type)) throw new StorageError('NETWORK_FILESYSTEM_UNSUPPORTED')
   }
   chmodSync(actual, 0o700)

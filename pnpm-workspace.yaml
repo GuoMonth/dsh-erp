@@ -1,0 +1,24 @@
+# Reject installs on Node versions outside the declared engines range.
+engineStrict: true
+
+# Wait 24 hours after npm publication before installing newly published packages.
+minimumReleaseAge: 1440
+
+# Exempt the freshly published DeepSeek Harness 0.4.0-rc.1 release closure
+# (all @deepseek-ai/* packages are exact-pinned in package.json and pnpm-lock.yaml).
+minimumReleaseAgeExclude:
+  - "@deepseek-ai/*"
+
+# pnpm blocks dependency install/build scripts by default (strictDepBuilds) until
+# explicitly reviewed here. Only allow scripts required by the runtime/build toolchain.
+allowBuilds:
+  # Native bundler binary used by scripts/build.mjs and Vitest.
+  esbuild: true
+  # Restores the executable bit on node-pty spawn helpers used by DSH local subprocesses.
+  "@deepseek-ai/dsh-subprocess-local": true
+  # Native FFI library used by DSH JSONL durability and process helpers.
+  koffi: true
+  # Persistent PTY backend used by DSH local terminal/subprocess plugins.
+  node-pty: true
+  # Pulled in transitively by optional LLM SDKs; its postinstall script is not needed.
+  protobufjs: false

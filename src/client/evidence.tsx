@@ -52,7 +52,7 @@ export const evidenceDefinition: ConversationNodeDefinition<EvidenceTurn> = {
   },
   buildLocationData({ state }, scope, previous) {
     if (scope !== 'turn' || !state?.reads.length) return null
-    if (previous?.kind === 'turn' && previous.key === 'erp-evidence' && previous.value === state.reads) return previous
+    if (previous?.value === state.reads) return previous
     return { kind: 'turn', turn: state.turn, key: 'erp-evidence', value: state.reads }
   },
 }

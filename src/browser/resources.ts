@@ -33,7 +33,7 @@ export async function prepareBrowser(signal: AbortSignal, progress: BrowserProgr
     const timeout = setTimeout(cancel, 600_000)
     signal.addEventListener('abort', cancel, { once: true })
     child.once('error', () => { /* close follows error and settles cleanup */ })
-    child.once('close', code => {
+    child.once('close', (code) => {
       clearTimeout(timeout); clearTimeout(force); signal.removeEventListener('abort', cancel)
       if (signal.aborted) reject(new BrowserError('CANCELLED'))
       else if (code !== 0 || !existsSync(chromium.executablePath())) reject(new BrowserError('BROWSER_INSTALL_FAILED_RETRY'))
