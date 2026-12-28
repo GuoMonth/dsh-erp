@@ -93,7 +93,7 @@ export type Output<K extends Method> = InferValue<(typeof contracts)[K]['output'
 const schemas = Object.fromEntries(Object.entries(contracts).map(([method, spec]) => [method, {
   input: valueSchemaSpecToJsonSchema(spec.input), output: valueSchemaSpecToJsonSchema(spec.output),
 }]))
-export function validate<K extends Method>(method: K, direction: 'input' | 'output', data: unknown): void {
+export function validate(method: Method, direction: 'input' | 'output', data: unknown): void {
   const schema = schemas[method]?.[direction]
   if (!schema || validateJsonSchemaValue(schema, data, '').length) throw new StorageError('INVALID_STORAGE_MESSAGE')
 }

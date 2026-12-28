@@ -70,7 +70,10 @@ const responseSchema = {
     } },
     { type: 'object', additionalProperties: false, properties: {
       v: version, id, kind: { type: 'string', const: 'result', required: true },
-      value: { oneOf: [healthSchema, browserStatusSchema, captureSchema, readPolicyViewSchema, readGrantSchema, snapshotSchema], required: true },
+      value: {
+        oneOf: [healthSchema, browserStatusSchema, captureSchema, readPolicyViewSchema, readGrantSchema, snapshotSchema],
+        required: true,
+      },
     } },
     { type: 'object', additionalProperties: false, properties: {
       v: version, id, kind: { type: 'string', const: 'error', required: true },
@@ -86,7 +89,7 @@ export type Response = InferValue<typeof responseSchema>
 
 function parser<S extends ValueSchemaSpec>(schema: S): (input: unknown) => InferValue<S> {
   const json = valueSchemaSpecToJsonSchema(schema)
-  return input => {
+  return (input) => {
     if (validateJsonSchemaValue(json, input, '').length > 0) {
       // Do not echo untrusted payloads into diagnostics.
       throw new Error('INVALID_PROTOCOL_MESSAGE')
@@ -97,7 +100,8 @@ function parser<S extends ValueSchemaSpec>(schema: S): (input: unknown) => Infer
 export const parseRequest = parser(requestSchema) as (raw: unknown) => Request
 export const parseResponse = parser(responseSchema)
 
-export function validateBrowser<K extends BrowserMethod>(method: K, direction: 'input' | 'output', value: unknown): void {
-  const schema = operations[method]?.[direction]
+export function validateBrowser(method: BrowserMethod, direction: 'input' | 'output', value: unknown): void {
+  const table: Partial<Record<BrowserMethod, { input: ValueSchemaSpec; output: ValueSchemaSpec }>> = operations
+  const schema = table[method]?.[direction]
   if (!schema || validateJsonSchemaValue(valueSchemaSpecToJsonSchema(schema), value, '').length) throw new Error('INVALID_BROWSER_MESSAGE')
 }

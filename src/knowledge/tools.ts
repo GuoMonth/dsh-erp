@@ -40,7 +40,8 @@ export function registerKnowledgeTools(ctx: Context, storage: StorageClient, sit
     execute: (args, exec) => {
       const site = siteOf()
       if (!site) throw new Error('ERP_SITE_REQUIRED')
-      return exportSharePack(storage, args.scope, { entryUrl: site.profile.entryUrl, name: site.profile.name, workspaceId: site.id }, exec.signal)
+      const siteInfo = { entryUrl: site.profile.entryUrl, name: site.profile.name, workspaceId: site.id }
+      return exportSharePack(storage, args.scope, siteInfo, exec.signal)
         .then(pack => ({ path: pack.path, fileName: pack.fileName, records: pack.records, format: 'dsh-erp-share-pack', schemaVersion: 1 }))
     },
   }))

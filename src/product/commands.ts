@@ -81,7 +81,7 @@ export async function runExploreCommand(
 
 /** Host slash commands. Names stay ASCII; the desktop contributes the Chinese spellings. */
 export function registerErpCommands(ctx: Context, catalog: SiteCatalog, takeObservation?: TakeBrowserObservation): void {
-  ctx.inject(['commands'], scope => {
+  ctx.inject(['commands'], (scope) => {
     const { commands } = scope
     const stopExplore = commands.register({
       name: EXPLORE_COMMAND,

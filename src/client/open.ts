@@ -107,18 +107,18 @@ function revealSiteTab(sidebar: ErpSidebar, sessionId: SessionId, entryUrl: stri
 function waitUntilShown(sidebar: ErpSidebar, sessionId: SessionId): Promise<boolean> {
   const { mounted } = sidebar
   if (mounted.getSnapshot() === sessionId) return Promise.resolve(true)
-  return new Promise(resolve => {
-    const timeout = setTimeout(() => finish(false), 800)
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => { finish(false) }, 800)
     let stop = () => {}
-    let settled = false
+    const state = { settled: false }
     stop = mounted.subscribe(() => {
       const shown = mounted.getSnapshot()
       if (shown !== undefined) finish(shown === sessionId)
     })
-    if (settled) stop()
+    if (state.settled) stop()
     function finish(shown: boolean): void {
-      if (settled) return
-      settled = true
+      if (state.settled) return
+      state.settled = true
       clearTimeout(timeout)
       stop()
       resolve(shown)
@@ -132,7 +132,9 @@ function prefillDraft(deps: OpenDeps, sessionId: SessionId, text: string): void 
   deps.conversation?.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'keep' })
 }
 
-async function focusSession(deps: OpenDeps, site: OpenSite, view: WorkspaceView | undefined, options: OpenOptions | undefined): Promise<SessionId> {
+async function focusSession(
+  deps: OpenDeps, site: OpenSite, view: WorkspaceView | undefined, options: OpenOptions | undefined,
+): Promise<SessionId> {
   const member = options?.fresh ? undefined : view?.sessionIds.find(id => id === site.sessionId)
   if (member) {
     deps.uiWorkspace.openSession(member)
@@ -141,7 +143,7 @@ async function focusSession(deps: OpenDeps, site: OpenSite, view: WorkspaceView 
   }
   if (!view) throw new Error('ERP_SESSION_ID')
   let opened: SessionId | undefined
-  await deps.uiWorkspace.openWorkspace(view.workspaceId, id => {
+  await deps.uiWorkspace.openWorkspace(view.workspaceId, (id) => {
     opened = id
     if (options?.prefill) prefillDraft(deps, id, options.prefill)
   })
@@ -158,7 +160,7 @@ function normalizeDir(path: string): string {
 export function sessionEntry(sites: readonly ListedErpSite[], cwd: string | undefined): string | undefined {
   if (!cwd) return undefined
   const actual = normalizeDir(cwd)
-  return sites.find(site => {
+  return sites.find((site) => {
     const root = normalizeDir(site.workspaceDir)
     return actual === root || actual.startsWith(`${root}/`)
   })?.entryUrl
@@ -176,9 +178,9 @@ export function watchWorkspaceSessions(deps: WatchDeps): () => void {
   const seen = new Set<string>()
   const pending = new Map<string, string>()
   let seeded = false
-  let scanning = false
-  let again = false
-  let alive = true
+  const state = { scanning: false, again: false, alive: true }
+  const isAlive = (): boolean => state.alive
+  const shouldRescan = (): boolean => state.again && state.alive
   const flush = () => {
     const current = deps.sidebar.mounted.getSnapshot()
     if (!current) return
@@ -189,12 +191,12 @@ export function watchWorkspaceSessions(deps: WatchDeps): () => void {
     catch { /* The official browser is not available in this host. */ }
   }
   const scan = async () => {
-    if (!alive) return
-    if (scanning) { again = true; return }
-    scanning = true
+    if (!state.alive) return
+    if (state.scanning) { state.again = true; return }
+    state.scanning = true
     try {
       do {
-        again = false
+        state.again = false
         const snap = list.getSnapshot()
         if (snap.phase !== 'ready') continue
         if (!seeded) {
@@ -212,7 +214,7 @@ export function watchWorkspaceSessions(deps: WatchDeps): () => void {
         let sites: readonly ListedErpSite[] | undefined
         try { sites = await deps.sites() ?? undefined }
         catch { sites = undefined }
-        if (!alive) return
+        if (!isAlive()) return
         if (!sites) {
           for (const id of fresh) seen.delete(id)
           continue
@@ -225,14 +227,14 @@ export function watchWorkspaceSessions(deps: WatchDeps): () => void {
           if (url) pending.set(id, url)
         }
         flush()
-      } while (again && alive)
-    } finally { scanning = false }
+      } while (shouldRescan())
+    } finally { state.scanning = false }
   }
   const stopList = list.subscribe(() => { void scan() })
   const stopMounted = deps.sidebar.mounted.subscribe(flush)
   void scan()
   return () => {
-    alive = false
+    state.alive = false
     stopList()
     stopMounted()
   }
@@ -258,7 +260,7 @@ export async function openErpSite(deps: OpenDeps, site: OpenSite, options?: Open
       const message = error instanceof Error ? error.message : String(error)
       if (message === 'ERP_NAVIGATION_SUPERSEDED') throw error
       if (!message.includes('no session surface is mounted')) break
-      await new Promise(resolve => { setTimeout(resolve, 100) })
+      await new Promise((resolve) => { setTimeout(resolve, 100) })
     }
   }
   assertShown(deps.sidebar, sessionId)

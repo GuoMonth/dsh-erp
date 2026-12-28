@@ -15,7 +15,7 @@ export function nativeSnapshot(raw: string, url: string, observedAt: string): Sn
     if (!name) continue
     const menu = role === 'link' || role === 'menuitem' || role === 'treeitem'
     const field = role === 'textbox' || role === 'combobox'
-    const start = (match.index ?? 0) + matched.length
+    const start = match.index + matched.length
     const href = raw.slice(start, start + 400).match(/\/url:\s*(\S+)/)?.[1] ?? ''
     let resolved = href
     if (href && !/^[a-z][a-z0-9+.-]*:/i.test(href)) {

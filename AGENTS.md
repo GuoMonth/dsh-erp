@@ -2,10 +2,10 @@
 
 ## 工程检查
 
-- 使用 `.nvmrc` 与 `package.json` 固定的工具链。升级 DSH 时同步插件依赖、锁文件、`DSH_TARGET`、安装说明和打包冒烟。
-- `npm run lint` 对 TypeScript 源码执行类型感知 Oxlint。规则沿用适用于本仓库的 DSH 规则。新增规则覆盖整个适用范围，例外应定位到具体代码并说明理由。
+- 使用 `.node-version`（与 `.nvmrc` 同步）、`package.json` 与 `pnpm-workspace.yaml` 固定的工具链（Node 与 `pnpm@11.28.5`）。升级 DSH 时同步插件依赖、`engines.dsh`、`pnpm-lock.yaml`、`DSH_TARGET`、安装说明和打包冒烟。
+- `pnpm run fmt:check` 与 `pnpm run lint` 对 TypeScript 源码分别执行格式与类型感知 Oxlint（`.oxlintrc.format.json` / `.oxlintrc.json`）。规则沿用适用于本仓库的 DSH 规则。新增规则覆盖整个适用范围，例外应定位到具体代码并说明理由。
 - 根 `tsconfig.json` 引用独立的宿主和客户端项目。宿主按 Node ESM 编译，客户端用浏览器类型和 React JSX 检查，由 esbuild 打包。共享模块可以被两个项目引用，浏览器模块不从宿主入口加载。
-- 测试使用 Vitest。改动按公开行为和失败结果验证，优先复用现有夹具。提交前运行 `npm run verify`，覆盖文档、lint、类型、测试和真实 DSH 安装冒烟。
+- 测试使用 Vitest。改动按公开行为和失败结果验证，优先复用现有夹具。提交前运行 `pnpm run verify`，覆盖文档、格式、lint、类型、`publint` 包导出检查、测试和真实 DSH 安装冒烟。
 
 ## TypeScript
 

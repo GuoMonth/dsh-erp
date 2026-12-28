@@ -100,7 +100,9 @@ function activeProviders(ctx: Context) {
 }
 
 /** The host owns operations and approval. Evidence is admitted for a specific Agent and ERP scope. */
-export function registerNativeLearning(ctx: Context, storage: StorageClient, siteOf: (agent: Agent) => SystemProfile | undefined): TakeBrowserObservation {
+export function registerNativeLearning(
+  ctx: Context, storage: StorageClient, siteOf: (agent: Agent) => SystemProfile | undefined,
+): TakeBrowserObservation {
   const pending = new WeakMap<Agent, PendingCapture>()
   const latest = new WeakMap<Agent, Capture>()
   const usedForExplore = new WeakSet<Capture>()
@@ -142,7 +144,7 @@ export function registerNativeLearning(ctx: Context, storage: StorageClient, sit
     }
     if (exec.name === 'cua_driver_native__check_permissions' && typeof exec.arguments === 'object' && exec.arguments !== null
         && 'prompt' in exec.arguments && exec.arguments.prompt === false) return next()
-    const action = browserCall && exec.name === browserPolicy?.navigationTool ? 'open'
+    const action = browserCall && exec.name === browserPolicy.navigationTool ? 'open'
       : exec.name === evidence?.tool ? 'observe' : 'interact'
     return requireErpApproval(next, `Allow ${exec.name} for this ERP conversation? Check the target and arguments. Sign in manually and verify the result before retrying.`, nativeApproval(system, action, exec.arguments))
   }, { prepend: true })
@@ -166,12 +168,12 @@ export function registerNativeLearning(ctx: Context, storage: StorageClient, sit
     description: 'Report the active DSH providers, supported ERP snapshot tools, and the current conversation’s ERP scope.',
     parameters: {}, output: { schema: { type: 'json' }, render: (_args, value) => markdown('Native providers', ['Providers own their tools. Saved observations grant no operation authority.'], value, openUiHost(ctx)) },
     presentResult: presentTitle('Native providers'),
-    execute: async (_args, exec) => {
+    execute: (_args, exec) => {
       const system = exec.agent && siteOf(exec.agent)
       const { browser, computer, browserPolicy } = activeProviders(ctx)
       const browserNavigationTool = browserPolicy?.navigationTool ?? null
       const browserSnapshotTool = browserPolicy?.evidence?.tool ?? null
-      return {
+      return Promise.resolve({
         browserProvider: browser ?? null,
         computerProvider: computer ?? null,
         browserNavigationTool,
@@ -181,7 +183,7 @@ export function registerNativeLearning(ctx: Context, storage: StorageClient, sit
         desktopSnapshotTool: computer === computerProviderName ? computerPolicy.evidence.tool : null,
         scope: system?.scope ?? null,
         note: 'Use the Browser Use window for sign-in and snapshots. browserAvailable reports whether this Session exposes the supported snapshot tool.',
-      }
+      })
     },
   }))
   ctx.tools.register(defineTool({ name: 'erp_native_observation_save',

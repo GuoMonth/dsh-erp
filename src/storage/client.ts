@@ -43,7 +43,7 @@ export class StorageClient {
         if (!this.closed || this.pending || !ready) fail('STORAGE_WORKER_EXITED')
         done()
       }))
-      thread.on('error', () => fail('STORAGE_WORKER_FAILED'))
+      thread.on('error', () => { fail('STORAGE_WORKER_FAILED') })
       thread.on('message', (raw: unknown) => {
         try {
           if (!raw || typeof raw !== 'object' || !('v' in raw) || raw.v !== 1 || !('kind' in raw)) throw new StorageError('INVALID_STORAGE_MESSAGE')
@@ -66,12 +66,12 @@ export class StorageClient {
     let snapshot: Input<K>
     try {
       validate(method, 'input', input)
-      if (this.options.scope && 'scope' in input && scopeKey(input.scope as Scope) !== scopeKey(this.options.scope)) {
+      if (this.options.scope && 'scope' in input && scopeKey(input.scope) !== scopeKey(this.options.scope)) {
         throw new StorageError('ERP_SCOPE_MISMATCH: use the exact scope from erp_system_status')
       }
       if (JSON.stringify(input).length > 16_000_000) throw new StorageError('STORAGE_PAYLOAD_TOO_LARGE')
       snapshot = structuredClone(input as unknown) as Input<K>
-    } catch (error) { return Promise.reject(error) }
+    } catch (error) { return Promise.reject(error instanceof Error ? error : new Error(String(error))) }
     this.admitted++
     const task: Promise<unknown> = this.tail.then(async (): Promise<unknown> => {
       signal?.throwIfAborted()

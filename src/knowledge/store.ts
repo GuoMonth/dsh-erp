@@ -44,7 +44,7 @@ export class KnowledgeStore {
     return row ? JSON.parse(String(row.payload)) as KnowledgeRecord : null
   }
   private view(scope: string, record: KnowledgeRecord): KnowledgeView {
-    const staleDependencies = record.dependencies.filter(ref => {
+    const staleDependencies = record.dependencies.filter((ref) => {
       const current = this.db.prepare('SELECT version,lifecycle FROM knowledge_records WHERE scope=? AND id=?').get(scope, ref.id)
       return !current || current.version !== ref.version || current.lifecycle === 'retired'
     })
@@ -172,7 +172,10 @@ export class KnowledgeStore {
         const search = [record.name, ...record.aliases, record.description].join('\n')
         this.db.prepare(`INSERT INTO knowledge_records(scope,id,kind,version,name,search_text,lifecycle,source_id,target_id,predicate) VALUES(?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(scope,id) DO UPDATE SET version=excluded.version,name=excluded.name,search_text=excluded.search_text,lifecycle=excluded.lifecycle,source_id=excluded.source_id,target_id=excluded.target_id,predicate=excluded.predicate`)
-          .run(scope, record.id, record.kind, record.version, record.name, search, record.lifecycle, record.from?.id ?? null, record.to?.id ?? null, record.predicate ?? null)
+          .run(
+            scope, record.id, record.kind, record.version, record.name, search, record.lifecycle,
+            record.from?.id ?? null, record.to?.id ?? null, record.predicate ?? null,
+          )
         this.db.prepare('INSERT INTO knowledge_revisions(scope,id,version,payload) VALUES(?,?,?,?)').run(scope, record.id, record.version, JSON.stringify(record))
         this.db.prepare('DELETE FROM knowledge_fts WHERE scope=? AND id=?').run(scope, record.id)
         this.db.prepare('INSERT INTO knowledge_fts(scope,id,text) VALUES(?,?,?)').run(scope, record.id, search)
@@ -196,9 +199,9 @@ export class KnowledgeStore {
     const record = this.record(scope, input.id, input.version)
     return record ? this.view(scope, record) : null
   }
-  private page(scope: string, rows: { id: unknown }[], size: number) {
+  private page(scope: string, rows: { id: unknown }[], size: number): { items: KnowledgeView[]; hasMore: boolean; nextAfter: string } {
     const selected = rows.slice(0, size)
-    const items = selected.map(row => {
+    const items = selected.map((row) => {
       const record = this.record(scope, String(row.id))
       if (!record) fail('KNOWLEDGE_RECORD_MISSING')
       return this.view(scope, record)
@@ -206,20 +209,20 @@ export class KnowledgeStore {
     const last = selected.at(-1)
     return { items, hasMore: rows.length > size, nextAfter: last ? String(last.id) : '' }
   }
-  search(input: KnowledgeInput<'knowledgeSearch'>) {
+  search(input: KnowledgeInput<'knowledgeSearch'>): { items: KnowledgeView[]; hasMore: boolean; nextAfter: string } {
     limit(input.limit); if (input.query !== '') text(input.query, 500)
     if (input.after) checkedId(input.after)
     const scope = scopeKey(input.scope)
     const params = [scope, input.after, input.kind ?? '', input.kind ?? '']
-    const rows = [...input.query].length >= 3
+    const rows = Array.from(input.query).length >= 3
       ? this.db.prepare(`SELECT n.id FROM knowledge_fts f JOIN knowledge_records n ON n.scope=f.scope AND n.id=f.id
           WHERE n.scope=? AND n.id>? AND (?='' OR n.kind=?) AND knowledge_fts MATCH ? ORDER BY n.id LIMIT ?`)
         .all(...params, `"${input.query.replaceAll('"', '""')}"`, input.limit + 1)
-      : this.db.prepare(`SELECT id FROM knowledge_records WHERE scope=? AND id>? AND (?='' OR kind=?) AND instr(lower(search_text),lower(?))>0 ORDER BY id LIMIT ?`)
+      : this.db.prepare('SELECT id FROM knowledge_records WHERE scope=? AND id>? AND (?=\'\' OR kind=?) AND instr(lower(search_text),lower(?))>0 ORDER BY id LIMIT ?')
         .all(...params, input.query, input.limit + 1)
     return this.page(scope, rows as { id: unknown }[], input.limit)
   }
-  neighbors(input: KnowledgeInput<'knowledgeNeighbors'>) {
+  neighbors(input: KnowledgeInput<'knowledgeNeighbors'>): { items: KnowledgeView[]; hasMore: boolean; nextAfter: string } {
     limit(input.limit); checkedId(input.id); if (input.after) checkedId(input.after)
     const scope = scopeKey(input.scope)
     const rows = this.db.prepare(`SELECT id FROM knowledge_records WHERE scope=? AND id>? AND kind='relation' AND lifecycle='active'
@@ -227,7 +230,7 @@ export class KnowledgeStore {
       .all(scope, input.after, input.predicate ?? '', input.predicate ?? '', input.direction, input.id, input.direction, input.id, input.limit + 1)
     return this.page(scope, rows as { id: unknown }[], input.limit)
   }
-  history(input: KnowledgeInput<'knowledgeHistory'>) {
+  history(input: KnowledgeInput<'knowledgeHistory'>): { items: KnowledgeView[]; hasMore: boolean; nextVersion: number } {
     const scope = scopeKey(input.scope); checkedId(input.id); version(input.afterVersion, 0); limit(input.limit)
     const rows = this.db.prepare('SELECT payload FROM knowledge_revisions WHERE scope=? AND id=? AND version>? ORDER BY version LIMIT ?')
       .all(scope, input.id, input.afterVersion, input.limit + 1)

@@ -8,7 +8,7 @@ A tools-only install leaves the assistant off the navigation. The next question 
 
 The plugin still learns only what the browser showed. Later questions read a short level summary and one page of evidence. An ERP write waits for a fresh approval. It ships with no knowledge of your company.
 
-**ERP 0.1.8** targets **DSH 0.4.0-rc.1**. Standalone Node.js requires **24.22.3 or later in the 24.x series, or 26.13.1 or later**. RC5 Desktop also supports its bundled **Electron 44.7.0 with Node.js 24.21.0**. Linux checks cover Web, CLI, and Electron Node mode. Windows and macOS Desktop acceptance is pending. `npm run verify` uses a test model adapter and a fixture ERP.
+**ERP 0.1.8** targets **DSH 0.4.0-rc.1**. Standalone Node.js requires **24.22.3 or later in the 24.x series, or 26.13.1 or later**. RC5 Desktop also supports its bundled **Electron 44.7.0 with Node.js 24.21.0**. Linux checks cover Web, CLI, and Electron Node mode. Windows and macOS Desktop acceptance is pending. `pnpm run verify` uses a test model adapter and a fixture ERP.
 
 ## When there is no workspace for the ERP
 

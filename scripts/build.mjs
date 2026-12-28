@@ -15,11 +15,17 @@ const bundled = await build({
   bundle: true, platform: 'node', format: 'esm', target: 'node24', metafile: true,
 })
 // Preserve the notices for code embedded in the worker's schema module.
-const packages = new Set(Object.values(bundled.metafile.outputs).flatMap(output =>
-  Object.entries(output.inputs).filter(([, input]) => input.bytesInOutput > 0)
-    .map(([path]) => path.match(/node_modules\/(@[^/]+\/[^/]+|[^/]+)/)?.[1]).filter(Boolean)))
-const notices = [...packages].sort().map(name => {
-  const directory = new URL(`../node_modules/${name}/`, import.meta.url)
+const packages = new Map()
+for (const output of Object.values(bundled.metafile.outputs)) {
+  for (const [inputPath, input] of Object.entries(output.inputs)) {
+    if (input.bytesInOutput <= 0) continue
+    const match = inputPath.match(/^(.*node_modules\/(@[^/]+\/[^/]+|[^/]+))\//)
+    if (!match) continue
+    const [, dir, name] = match
+    if (!packages.has(name)) packages.set(name, new URL(`../${dir}/`, import.meta.url))
+  }
+}
+const notices = [...packages.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, directory]) => {
   const manifest = JSON.parse(readFileSync(new URL('package.json', directory), 'utf8'))
   return `${name}@${manifest.version}\n\n${readFileSync(new URL('LICENSE', directory), 'utf8')}`
 })

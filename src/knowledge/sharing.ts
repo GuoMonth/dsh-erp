@@ -37,7 +37,8 @@ If Adapt ERP is installed, import this bundle once using erp_experience_import w
 async function readBundle(path: string, signal: AbortSignal): Promise<Bundle> {
   signal.throwIfAborted()
   if (!isAbsolute(path)) throw new StorageError('EXPERIENCE_ABSOLUTE_PATH_REQUIRED')
-  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  const noFollow = (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0
+  const file = await open(path, constants.O_RDONLY | noFollow)
   try {
     const stat = await file.stat()
     if (!stat.isFile() || stat.size > MAX_BYTES) throw new StorageError('EXPERIENCE_FILE_LIMIT')
@@ -143,13 +144,13 @@ export class ExperienceSharing {
   }
 
   registerSkills(ctx: Context): void {
-    ctx.inject(['skills'], inner => {
+    ctx.inject(['skills'], (inner) => {
       const provider = `erp-experience-${createHash('sha256').update(this.storage.directory).digest('hex').slice(0, 12)}`
-      inner.skills.registerProvider(control => {
+      inner.skills.registerProvider((control) => {
         this.invalidate = control.invalidate
         return {
           name: provider,
-          list: async options => {
+          list: async (options) => {
             const root = join(this.storage.directory, 'skills')
             const entries = await readdir(root, { withFileTypes: true }).catch((error: unknown) => {
               if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []

@@ -112,7 +112,7 @@ export async function loadSiteIcons(entryUrl: string, fetchHtml: IconFetch, time
   if (saved) return saved
   const pending = flights.get(key)
   if (pending) return pending
-  const task = resolveIcons(entryUrl, fetchHtml, timeoutMs).then(list => {
+  const task = resolveIcons(entryUrl, fetchHtml, timeoutMs).then((list) => {
     cache.set(key, list)
     flights.delete(key)
     return list
@@ -132,7 +132,7 @@ async function resolveIcons(entryUrl: string, fetchHtml: IconFetch, timeoutMs: n
   const page = new URL(normalizeBookmark(entryUrl).entryUrl)
   const signal = AbortSignal.timeout(timeoutMs)
   const response = await fetchHtml(page.href, { signal })
-  const type = response.contentType ?? ''
+  const type = response.contentType
   const htmlType = /text\/html|application\/xhtml\+xml/i.test(type)
   const bare = type.trim() === ''
   if (!htmlType && !bare) { await response.release?.(); return fallback }

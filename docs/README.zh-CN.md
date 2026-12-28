@@ -8,7 +8,7 @@
 
 插件仍然只学习浏览器实际显示过的内容。之后的问题读取一段短的层级摘要和一页证据。ERP 写入要等一次新的批准。插件不带你公司的站点知识。
 
-**ERP 0.1.8** 对齐 **DSH 0.4.0-rc.1**。独立 Node.js 需要 **24.x（从 24.22.3 起）或 26.13.1 及以上版本**。RC5 桌面版兼容内置的 **Electron 44.7.0 和 Node.js 24.21.0**。已在 Linux 验证 Web、CLI 和 Electron Node 模式，Windows 和 macOS 桌面安装包仍待验收。`npm run verify` 使用测试模型适配器和 ERP 夹具。
+**ERP 0.1.8** 对齐 **DSH 0.4.0-rc.1**。独立 Node.js 需要 **24.x（从 24.22.3 起）或 26.13.1 及以上版本**。RC5 桌面版兼容内置的 **Electron 44.7.0 和 Node.js 24.21.0**。已在 Linux 验证 Web、CLI 和 Electron Node 模式，Windows 和 macOS 桌面安装包仍待验收。`pnpm run verify` 使用测试模型适配器和 ERP 夹具。
 
 ## ERP 还没有找得到的工作区时
 

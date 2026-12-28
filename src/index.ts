@@ -37,9 +37,12 @@ const systemConfig = z.object({ url: z.string().required().description('ERP book
   role: z.string().description('Advanced scope label. Not collected on the desktop form.') })
 // Schemastery objects default to {}; leave an absent system unconfigured instead.
 delete systemConfig.meta.default
-export const Config: z<Config> = z.object({ system: systemConfig, sites: z.array(systemConfig),
-  dataDir: z.string(), browserReadPolicyFile: z.string(), browserHeadless: z.boolean().default(false), browserResourcesDir: z.string(), browserSandbox: z.boolean().default(true),
-  browserMode: z.union(['managed', 'native']), browserExecutablePath: z.string(), browserEndpoint: z.string(), computerUse: z.boolean().default(false),
+export const Config: z<Config> = z.object({
+  system: systemConfig, sites: z.array(systemConfig),
+  dataDir: z.string(), browserReadPolicyFile: z.string(), browserHeadless: z.boolean().default(false),
+  browserResourcesDir: z.string(), browserSandbox: z.boolean().default(true),
+  browserMode: z.union(['managed', 'native']), browserExecutablePath: z.string(),
+  browserEndpoint: z.string(), computerUse: z.boolean().default(false),
 })
 
 declare module '@deepseek-ai/cordis' {
@@ -62,16 +65,25 @@ export class ErpRuntime extends Service {
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'erp')
-    this.catalog = new SiteCatalog(config.dataDir, { ...(config.system ? { system: config.system } : {}), ...(config.sites ? { sites: config.sites } : {}) })
+    this.catalog = new SiteCatalog(config.dataDir, {
+      ...(config.system ? { system: config.system } : {}),
+      ...(config.sites ? { sites: config.sites } : {}),
+    })
     this.storage = new RoutedStorage(this.catalog)
     this.system = this.catalog.sole()?.profile
-    this.worker = new WorkerClient({ browserDirectory: this.storage.directory, browserHeadless: config.browserHeadless ?? false, browserSandbox: config.browserSandbox ?? true,
+    this.worker = new WorkerClient({
+      browserDirectory: this.storage.directory,
+      browserHeadless: config.browserHeadless ?? false,
+      browserSandbox: config.browserSandbox ?? true,
       ...(config.browserReadPolicyFile ? { browserReadPolicyFile: config.browserReadPolicyFile } : {}),
-      ...(config.browserResourcesDir ? { browserResourcesDir: config.browserResourcesDir } : {}), onEvent: event => {
-      this.events.push(event)
-      if (this.events.length > 100) this.events.shift()
-    } })
-    this.browser = new BrowserRuntime(this.worker, this.storage as unknown as StorageClient, this.lifetime.signal, this.system ? systemBrowserInput(this.system) : undefined)
+      ...(config.browserResourcesDir ? { browserResourcesDir: config.browserResourcesDir } : {}), onEvent: (event) => {
+        this.events.push(event)
+        if (this.events.length > 100) this.events.shift()
+      } })
+    this.browser = new BrowserRuntime(
+      this.worker, this.storage as unknown as StorageClient, this.lifetime.signal,
+      this.system ? systemBrowserInput(this.system) : undefined,
+    )
     ctx.effect(() => () => this.stop())
   }
 
@@ -128,7 +140,7 @@ export class ErpRuntime extends Service {
 
 export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   if (config.browserMode === 'managed') { applyEngine(ctx, config); return }
-  applyEngine(ctx, { ...config, browserMode: 'native' })
+  applyEngine(ctx, Object.assign({}, config, { browserMode: 'native' as const }))
   const { loadNativeProviders } = await import('./native-providers.js')
   await loadNativeProviders(ctx, config)
 }
@@ -145,7 +157,7 @@ function applyEngine(ctx: Context, config: Config): void {
   }
   registerErpChannel(ctx, runtime.catalog, {
     nativeBrowser: config.browserMode === 'native',
-    exportPack: async id => {
+    exportPack: async (id) => {
       const site = siteById(id)
       const pack = await exportSharePack(runtime.catalog.client(id), site.profile.scope, {
         entryUrl: site.profile.entryUrl, name: site.profile.name, workspaceId: site.id,
@@ -175,20 +187,20 @@ function applyEngine(ctx: Context, config: Config): void {
       'An unbound conversation does not read another site\'s index. No password is stored.',
     ]) },
     presentResult: presentTitle('ERP system'),
-    execute: async (_args, exec) => {
-      exec.signal.throwIfAborted()
+    execute: (_args, exec) => {
+      if (exec.signal.aborted) return Promise.reject(exec.signal.reason instanceof Error ? exec.signal.reason : new Error('Aborted'))
       const site = runtime.catalog.statusSite(sessionHint(exec))
       const interaction = config.browserMode === 'native' ? 'dsh-native' : 'erp-managed'
-      if (!site) return runtime.catalog.list().length
+      if (!site) return Promise.resolve(runtime.catalog.list().length
         ? { state: 'select-site', directory: runtime.catalog.root, interaction,
           sites: runtime.catalog.listPublic().map(item => ({ id: item.id, name: item.name })),
           next: 'This conversation is not bound to an ERP site. Ask the user to open ERP 助手 and choose one. Do not reuse a scope from another site and do not ask for a password or an account label.' }
         : { state: 'unconfigured', directory: runtime.catalog.root, interaction,
-          next: 'Add a site in ERP 助手 with its URL, or set system.url in the erp row. No password is stored. Legacy local knowledge remains accessible by its original scope until a site is bound.' }
-      return { state: 'configured', ...site.profile, catalogId: site.id, workspaceDir: site.workspaceDir, knowledgeAvailableWithoutLogin: true, interaction,
+          next: 'Add a site in ERP 助手 with its URL, or set system.url in the erp row. No password is stored. Legacy local knowledge remains accessible by its original scope until a site is bound.' })
+      return Promise.resolve({ state: 'configured', ...site.profile, catalogId: site.id, workspaceDir: site.workspaceDir, knowledgeAvailableWithoutLogin: true, interaction,
         next: config.browserMode === 'native'
           ? 'Stay on this site. The bookmark is the entry URL. The user signs in manually in the browser operated by Browser Use. Check erp_native_status for this conversation’s tool availability. Native operations require approval. erp_explore starts the controller-owned depth-3 walk and pauses when the logged-in page is not visible. erp_index_read is the default read after a level summary. erp_knowledge_record is a local revision. Another ERP site is another conversation. The primary share is erp_share_export.'
-          : 'Stay on this site and use the returned scope. The bookmark is the entry URL. The user signs in manually; do not ask for a password or an account label. For fresh browser evidence call erp_connect, wait for manual login, then request erp_browser_resume and erp_browser_snapshot. erp_explore starts a depth-3 frontier and pauses on a login page. Opening a page uses erp_browser_action with effect navigate and needs approval. effect mutate is an ERP write. Another ERP site is another conversation.' }
+          : 'Stay on this site and use the returned scope. The bookmark is the entry URL. The user signs in manually; do not ask for a password or an account label. For fresh browser evidence call erp_connect, wait for manual login, then request erp_browser_resume and erp_browser_snapshot. erp_explore starts a depth-3 frontier and pauses on a login page. Opening a page uses erp_browser_action with effect navigate and needs approval. effect mutate is an ERP write. Another ERP site is another conversation.' })
     },
   }))
   ctx.tools.register(defineTool({
@@ -237,6 +249,9 @@ function applyEngine(ctx: Context, config: Config): void {
     description: 'Test the dsh approval channel with an explicit no-op confirmation. Does not authorize any future ERP operation.',
     parameters: {},
     output: { schema: { type: 'string' }, render: (_args, text) => [{ type: 'text', text }] },
-    async execute(_args, exec) { exec.signal.throwIfAborted(); return 'Approval channel answered; no business operation performed.' },
+    execute(_args, exec) {
+      if (exec.signal.aborted) return Promise.reject(exec.signal.reason instanceof Error ? exec.signal.reason : new Error('Aborted'))
+      return Promise.resolve('Approval channel answered; no business operation performed.')
+    },
   }))
 }

@@ -23,7 +23,7 @@ export async function exportKnowledge(storage: StorageClient, scope: Input<'know
   const limitations = ['Current scoped knowledge projection, not a backup or all revision history', 'Pages may reflect concurrent local updates; inspect record versions', ...(truncated ? ['Record limit reached (2000); export is partial'] : []), 'Confirmations may be truncated per record; query verifications for full history']
   const projection = { format: 1, scope, generatedAt: new Date().toISOString(), limitations, items }
   const lines = ['# ERP knowledge', '', `Scope: ${escape(JSON.stringify(scope))}`, '', ...limitations.map(x=>`- ${escape(x)}`), '']
-  for (const {record:r, staleDependencies} of items) {
+  for (const { record:r, staleDependencies } of items) {
     lines.push(`## ${escape(r.name)}`, '', `ID: ${escape(r.id)} · ${r.kind} · v${r.version} · ${r.stage} · ${r.lifecycle}`, '', escape(r.description), '', `Flags: ${escape(r.flags.join(', ')||'none')}; stale dependencies: ${staleDependencies.length}`, '')
     if (r.context?.url) lines.push(`Entry: ${escape(r.context.url)}`, '')
     if (r.from && r.to) lines.push(`${escape(r.from.id)} v${r.from.version} → ${r.predicate} → ${escape(r.to.id)} v${r.to.version}`, '')

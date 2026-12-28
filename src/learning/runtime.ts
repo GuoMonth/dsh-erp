@@ -62,13 +62,18 @@ function httpUrl(value: string): URL | null {
   } catch { return null }
 }
 function learningSource(context: string): boolean {
-  try { return JSON.parse(context).source === 'browser-learning-v1' } catch { return false }
+  try {
+    const parsed = JSON.parse(context) as { source?: unknown } | null
+    return parsed?.source === 'browser-learning-v1'
+  } catch { return false }
 }
 function readCursor(value: unknown): Cursor {
   if (!value || typeof value !== 'object') fail('UNKNOWN_LEARNING_CHECKPOINT')
-  const cursor = value as Cursor
-  if (cursor.format !== 2 || cursor.depth !== 3 || ![1, 2, 3].includes(cursor.level)) fail('UNKNOWN_LEARNING_CHECKPOINT')
-  return cursor
+  const raw = value as Record<string, unknown>
+  if (raw.format !== 2 || raw.depth !== 3 || (raw.level !== 1 && raw.level !== 2 && raw.level !== 3)) {
+    fail('UNKNOWN_LEARNING_CHECKPOINT')
+  }
+  return value as Cursor
 }
 function quoteFor(text: string): string {
   try {
@@ -101,7 +106,9 @@ export class LearningRuntime {
     const task = await this.storage.call('task', { scope, id }, signal)
     return task ? this.view(task) : null
   }
-  async accept(scope: ScopeInput, id: string, expectedVersion: number, observationId: string, signal: AbortSignal): Promise<ExplorationView> {
+  async accept(
+    scope: ScopeInput, id: string, expectedVersion: number, observationId: string, signal: AbortSignal,
+  ): Promise<ExplorationView> {
     const task = await this.running(scope, id, expectedVersion, signal)
     const cursor = readCursor(task.cursor)
     const head = cursor.units.find(unit => unit.id === task.frontier[0])

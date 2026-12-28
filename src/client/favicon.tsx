@@ -35,7 +35,7 @@ async function readLimited(response: Response, limit: number, signal: AbortSigna
     while (total < limit) {
       if (signal.aborted) break
       const step = await reader.read()
-      if (step.done || !step.value) break
+      if (step.done) break
       parts.push(step.value)
       total += step.value.byteLength
     }
@@ -69,9 +69,9 @@ export function SiteFavicon({ entryUrl, fallback }: { entryUrl: string; fallback
     failed.current = saved?.failed ?? []
     setView(saved?.view ?? iconView(siteIconCandidates(entryUrl)))
     if (!key) return () => { alive = false }
-    loadSiteIcons(entryUrl, browserIconFetch).then(hrefs => {
+    loadSiteIcons(entryUrl, browserIconFetch).then((hrefs) => {
       if (!alive) return
-      setView(current => {
+      setView((current) => {
         const next = iconDiscovered(current, hrefs, failed.current)
         memory.set(key, { view: next, failed: failed.current })
         return next
@@ -91,14 +91,14 @@ export function SiteFavicon({ entryUrl, fallback }: { entryUrl: string; fallback
       decoding="async"
       referrerPolicy="no-referrer"
       onLoad={() => {
-        setView(current => {
+        setView((current) => {
           const next = iconLoaded(current)
           if (key) memory.set(key, { view: next, failed: failed.current })
           return next
         })
       }}
       onError={() => {
-        setView(current => {
+        setView((current) => {
           if (current.status === 'loading') {
             const missed = current.hrefs[current.index]
             if (missed && !failed.current.includes(missed)) failed.current = [...failed.current, missed]

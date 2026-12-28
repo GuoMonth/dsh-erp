@@ -34,7 +34,9 @@ export function inSite(raw: string, base: URL): boolean {
   try {
     const url = new URL(raw)
     const prefix = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`
-    return url.origin === base.origin && (url.pathname === base.pathname || url.pathname.startsWith(prefix)) && !url.username && !url.password
+    return url.origin === base.origin
+      && (url.pathname === base.pathname || url.pathname.startsWith(prefix))
+      && !url.username && !url.password
   } catch { return false }
 }
 export function entryUrl(raw: string): URL {

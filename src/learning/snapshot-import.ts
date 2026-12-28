@@ -10,7 +10,9 @@ const key = (s: string) => createHash('sha256').update(s).digest('hex').slice(0,
 export function isMenuControl(control: { kind: string; group: string }): boolean {
   return ['menuitem', 'treeitem'].includes(control.kind) || ['nav', 'aside', 'navigation', 'menu'].includes(control.group)
 }
-export function controlKey(snapshotUrl: string, control: { frameUrl: string; group: string; href: string; name: string; kind: string }): string {
+export function controlKey(
+  snapshotUrl: string, control: { frameUrl: string; group: string; href: string; name: string; kind: string },
+): string {
   const identity = isMenuControl(control)
     ? `${new URL(control.frameUrl).origin}:${control.group}:${control.href || control.name}`
     : `${snapshotUrl}:${control.frameUrl}:${control.group}:${control.kind}:${control.name}`
@@ -25,7 +27,10 @@ export function parseSnapshot(text: string): Snapshot {
 export async function importSnapshot(storage: StorageClient, scope: Scope, observationId: string, signal: AbortSignal) {
   const observation = await storage.call('observation', { scope, id: observationId }, signal)
   let source = ''
-  try { source = JSON.parse(observation?.context ?? '').source } catch { source = '' }
+  try {
+    const parsed = JSON.parse(observation?.context ?? '') as { source?: unknown } | null
+    source = typeof parsed?.source === 'string' ? parsed.source : ''
+  } catch { source = '' }
   if (!observation || source !== 'browser-learning-v1') throw new Error('UI_OBSERVATION_REQUIRED')
   const snapshot = parseSnapshot(observation.text)
   const ids: string[] = [], menuIds: string[] = []

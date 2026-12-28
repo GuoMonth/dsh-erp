@@ -337,8 +337,9 @@ export class SiteCatalog {
     if (parsed.format !== 1 || !Array.isArray(parsed.desktop) || !parsed.sessions || !Array.isArray(parsed.suppressed)) {
       throw new Error('ERP_INVALID_CATALOG')
     }
-    for (const input of parsed.desktop) {
-      if (!input || typeof input.url !== 'string') throw new Error('ERP_INVALID_CATALOG')
+    for (const raw of parsed.desktop as unknown[]) {
+      if (!raw || typeof raw !== 'object' || typeof (raw as { url?: unknown }).url !== 'string') throw new Error('ERP_INVALID_CATALOG')
+      const input = raw as SystemConfig
       rejectSecrets(input)
       this.loadedDesktop.push(input)
     }

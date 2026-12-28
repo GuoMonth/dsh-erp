@@ -31,7 +31,8 @@ export interface ShareExport { path: string; bytes: Buffer; records: number; fil
 
 function fail(code: string): never { throw new StorageError(code) }
 function acceptsSchema(value: unknown): boolean {
-  return value === SCHEMA || (SCHEMA > 1 && value === SCHEMA - 1)
+  const schema: number = SCHEMA
+  return value === schema || (schema > 1 && value === schema - 1)
 }
 function textOf(value: unknown, limit: number): string | undefined {
   return typeof value === 'string' && value.trim() && value.length <= limit ? value : undefined
@@ -146,7 +147,9 @@ function parseLine(line: string, lineNo: number, warnings: ShareWarning[]): Pars
     warnings.push({ line: lineNo, kind: row.kind, warning: 'invalid-record' })
     return undefined
   }
-  const aliases = Array.isArray(row.aliases) ? row.aliases.slice(0, 20).map(item => item.slice(0, 200)) : []
+  const aliases = Array.isArray(row.aliases)
+    ? row.aliases.slice(0, 20).filter((item): item is string => typeof item === 'string').map(item => item.slice(0, 200))
+    : []
   const description = typeof row.description === 'string' ? row.description.slice(0, 4000) : ''
   const dependencies = Array.isArray(row.dependencies) ? row.dependencies.map(refOf) : []
   if (dependencies.some(item => !item)) { warnings.push({ line: lineNo, kind: row.kind, warning: 'invalid-record' }); return undefined }
@@ -211,7 +214,8 @@ export async function importSharePack(storage: StorageClient, scope: Scope, byte
   let rows = parsed
   for (;;) {
     const ids = new Set(rows.map(row => row.id))
-    const next = rows.filter(row => row.dependencies.every(ref => ids.has(ref.id)) && (!row.from || ids.has(row.from.id)) && (!row.to || ids.has(row.to.id)))
+    const next = rows.filter(row => row.dependencies.every(ref => ids.has(ref.id))
+      && (!row.from || ids.has(row.from.id)) && (!row.to || ids.has(row.to.id)))
     if (next.length === rows.length) break
     for (const row of rows) if (!next.includes(row)) warnings.push({ line: row.line, kind: row.kind, warning: 'dangling-reference' })
     rows = next
@@ -235,7 +239,8 @@ export async function importSharePack(storage: StorageClient, scope: Scope, byte
 export async function readShareFile(path: string, signal: AbortSignal): Promise<Buffer> {
   signal.throwIfAborted()
   if (!isAbsolute(path)) fail('SHARE_PACK_ABSOLUTE_PATH')
-  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  const noFollow = (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0
+  const file = await open(path, constants.O_RDONLY | noFollow)
   try {
     const stat = await file.stat()
     if (!stat.isFile() || stat.size > MAX_BYTES) fail('SHARE_PACK_LIMIT')

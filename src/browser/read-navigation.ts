@@ -20,17 +20,19 @@ export async function navigateRead(source: BrowserContext, view: ReadPolicyView,
     cookies: state.cookies.filter(cookie => base.hostname === cookie.domain.replace(/^\./, '') || (cookie.domain.startsWith('.') && base.hostname.endsWith(cookie.domain))),
     origins: state.origins.filter(origin => origin.origin === base.origin),
   }, serviceWorkers: 'block', acceptDownloads: false, ignoreHTTPSErrors: false })
-  let failure: string | undefined; let closing: Promise<void> | undefined; let count = 0; let navigationEpoch = 0
+  const nav: { failure: string | undefined } = { failure: undefined }
+  let closing: Promise<void> | undefined; let count = 0; let navigationEpoch = 0
   const close = () => closing ??= context.close().catch(() => {})
-  const reject = (code: string) => { failure ??= code; void close() }
-  const abort = () => reject('CANCELLED')
+  const reject = (code: string) => { nav.failure ??= code; void close() }
+  const stopped = (): boolean => signal.aborted || Boolean(nav.failure)
+  const abort = () => { reject('CANCELLED') }
   signal.addEventListener('abort', abort, { once: true })
   try {
     signal.throwIfAborted()
-    await context.routeWebSocket('**/*', async socket => { reject('READ_WEBSOCKET_BLOCKED'); await socket.close() })
-    await context.route('**/*', async intercepted => {
+    await context.routeWebSocket('**/*', async (socket) => { reject('READ_WEBSOCKET_BLOCKED'); await socket.close() })
+    await context.route('**/*', async (intercepted) => {
       try {
-        if (signal.aborted || failure) { await intercepted.abort(); return }
+        if (stopped()) { await intercepted.abort(); return }
         const request = intercepted.request()
         const allowed = view.policy.requests.find(rule => route.requests.includes(rule.id)
           && rule.url === requestUrl(request.url()) && rule.method === request.method() && rule.body === (request.postData() ?? ''))
@@ -39,37 +41,37 @@ export async function navigateRead(source: BrowserContext, view: ReadPolicyView,
         const cookies = await context.cookies(allowed.url)
         const headers: Record<string, string> = { accept: '*/*', cookie: cookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ') }
         if (allowed.contentType) headers['content-type'] = allowed.contentType
-        if (signal.aborted || failure) { await intercepted.abort(); return }
+        if (stopped()) { await intercepted.abort(); return }
         const response = await intercepted.fetch({ headers, maxRedirects: 0, maxRetries: 0, timeout: 8000 })
         if (response.status() < 200 || response.status() >= 300) {
           await intercepted.abort(); reject(response.status() >= 300 && response.status() < 400 ? 'READ_REDIRECT_BLOCKED' : 'READ_HTTP_ERROR'); return
         }
-        if (signal.aborted || failure) { await intercepted.abort(); return }
+        if (stopped()) { await intercepted.abort(); return }
         const responseHeaders = response.headers()
         // Enforced by Chromium before page code starts, including blob/shared workers and form submissions.
         const restrictions = "worker-src 'none'; object-src 'none'; form-action 'none'"
         responseHeaders['content-security-policy'] = responseHeaders['content-security-policy'] ? `${responseHeaders['content-security-policy']}, ${restrictions}` : restrictions
         await intercepted.fulfill({ response, headers: responseHeaders })
-      } catch { if (!failure) reject(signal.aborted ? 'CANCELLED' : 'READ_REQUEST_FAILED') }
+      } catch { if (!nav.failure) reject(signal.aborted ? 'CANCELLED' : 'READ_REQUEST_FAILED') }
     })
     await context.exposeBinding('erp_read_input', () => { onInput(); reject('READ_HUMAN_INPUT') })
     await context.addInitScript(() => {
-      for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(type, event => {
+      for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(type, (event) => {
         if (event.isTrusted) void (globalThis as unknown as { erp_read_input(): Promise<void> }).erp_read_input()
       }, { capture: true, passive: true })
     })
     let page: Page | undefined
-    context.on('page', opened => {
+    context.on('page', (opened) => {
       if (page) { reject('READ_POPUP_BLOCKED'); return }
       page = opened
       opened.on('framenavigated', () => { navigationEpoch++ })
       opened.on('frameattached', () => { navigationEpoch++ })
       opened.on('framedetached', () => { navigationEpoch++ })
-      opened.on('dialog', () => reject('READ_DIALOG_BLOCKED'))
-      opened.on('download', () => reject('READ_DOWNLOAD_BLOCKED'))
-      opened.on('crash', () => reject('READ_PAGE_CRASHED'))
+      opened.on('dialog', () => { reject('READ_DIALOG_BLOCKED') })
+      opened.on('download', () => { reject('READ_DOWNLOAD_BLOCKED') })
+      opened.on('crash', () => { reject('READ_PAGE_CRASHED') })
       // Defense in depth if a worker appears despite the response CSP.
-      opened.on('worker', () => reject('READ_WORKER_BLOCKED'))
+      opened.on('worker', () => { reject('READ_WORKER_BLOCKED') })
     })
     const target = await interruptible(context.newPage(), signal)
     await target.goto(route.url, { waitUntil: 'networkidle', timeout: 10_000 })
@@ -85,20 +87,25 @@ export async function navigateRead(source: BrowserContext, view: ReadPolicyView,
       if (!inSite(frame.url(), base)) { limitations.add('outside-site-frame-skipped'); continue }
       const labels = await readLabels(frame)
       if (!index) { title = labels.title; locale = labels.locale }
-      for (const entry of labels.entries) entries.push({ ...entry, frame: index, frameUrl: cleanUrl(frame.url()), href: cleanUrl(entry.href) })
+      for (const entry of labels.entries) {
+        entries.push({ ...entry, frame: index, frameUrl: cleanUrl(frame.url()), href: cleanUrl(entry.href) })
+      }
       labels.limitations.forEach(value => limitations.add(value))
       const passwords = frame.locator('input[type="password"]')
       for (let i = 0; i < Math.min(await passwords.count(), 20); i++) if (await passwords.nth(i).isVisible()) throw new BrowserError('BROWSER_LOGIN_REQUIRED')
     }
     if (target.url() !== route.url) throw new BrowserError('READ_LOCATION_CHANGED')
     if (navigationEpoch !== captureEpoch) throw new BrowserError('READ_OBSERVATION_INTERRUPTED')
-    const capture: Capture = { sessionId: identity.sessionId, revision: identity.revision, url: cleanUrl(route.url), title, locale, observedAt: new Date().toISOString(), entries, limitations: [...limitations] }
+    const capture: Capture = {
+      sessionId: identity.sessionId, revision: identity.revision, url: cleanUrl(route.url),
+      title, locale, observedAt: new Date().toISOString(), entries, limitations: [...limitations],
+    }
     await close()
     signal.throwIfAborted()
-    if (failure) throw new BrowserError(failure)
+    if (nav.failure) throw new BrowserError(nav.failure)
     return capture
   } catch (error) {
-    throw new BrowserError(failure ?? (signal.aborted ? 'CANCELLED' : error instanceof BrowserError ? error.code : 'READ_NAVIGATION_FAILED'))
+    throw new BrowserError(nav.failure ?? (signal.aborted ? 'CANCELLED' : error instanceof BrowserError ? error.code : 'READ_NAVIGATION_FAILED'))
   } finally { signal.removeEventListener('abort', abort); await close() }
 }
 
@@ -107,7 +114,7 @@ export async function navigateRead(source: BrowserContext, view: ReadPolicyView,
 async function interruptible<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
   let rejectAbort: (() => void) | undefined
   const aborted = new Promise<never>((_resolve, reject) => {
-    rejectAbort = () => reject(new BrowserError('CANCELLED'))
+    rejectAbort = () => { reject(new BrowserError('CANCELLED')) }
     if (signal.aborted) rejectAbort()
     else signal.addEventListener('abort', rejectAbort, { once: true })
   })

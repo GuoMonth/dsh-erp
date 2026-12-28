@@ -10,7 +10,7 @@ const sendOverIpc = process.send?.bind(process)
 if (!sendOverIpc) throw new Error('ERP worker must be started by its host over IPC')
 
 const send = (message: Response): void => {
-  if (process.connected) sendOverIpc(message, error => { if (error) process.exit(1) })
+  if (process.connected) sendOverIpc(message, (error) => { if (error) process.exit(1) })
 }
 
 let active: { id: string; controller: AbortController } | undefined
@@ -18,7 +18,7 @@ const browser = process.env.ERP_BROWSER_DIRECTORY ? new BrowserSession({
   directory: process.env.ERP_BROWSER_DIRECTORY, headless: process.env.ERP_BROWSER_HEADLESS === 'true',
   sandbox: process.env.ERP_BROWSER_SANDBOX !== 'false',
   ...(process.env.ERP_BROWSER_READ_POLICY ? { readPolicyFile: process.env.ERP_BROWSER_READ_POLICY } : {}),
-  progress: (phase, percent) => send({ v: PROTOCOL, kind: 'progress', phase, percent }),
+  progress: (phase, percent) => { send({ v: PROTOCOL, kind: 'progress', phase, percent }) },
 }) : undefined
 
 process.on('message', (raw: unknown) => {
