@@ -13,7 +13,7 @@ pnpm run verify
 pnpm pack
 ```
 
-`verify` 执行文档检查、Oxlint 格式检查（`fmt:check`）、类型感知 Oxlint（`lint`）、宿主与客户端各自的 TypeScript 检查、`publint` 包导出检查、Vitest 和安装产物冒烟。用 `pnpm test -- tests/<name>.test.mjs` 运行指定测试。TypeScript 和测试约定见[仓库规范](https://github.com/GuoMonth/dsh-erp/blob/main/AGENTS.md)。测试覆盖桌面客户端包、ERP 助手入口、返回后续开和书签校验、索引呈现，以及切换两个站点时各自的索引。冒烟在仓库外安装 TGZ，以确定性模型检查真实 DSH、Chromium、IPC、审批和本地知识，不调用在线模型或 ERP。构建清理 `dist`，发布包排除测试夹具和用户私有数据。
+`verify` 执行文档检查、Oxlint 格式检查（`fmt:check`）、类型感知 Oxlint（`lint`）、宿主与客户端各自的 TypeScript 7.1.2 检查、单根 `tsdown@0.23.13` 宿主与客户端构建、`publint` 包导出检查、Vitest 和安装产物冒烟。用 `pnpm test -- tests/<name>.test.mjs` 运行指定测试。TypeScript 和测试约定见[仓库规范](https://github.com/GuoMonth/dsh-erp/blob/main/AGENTS.md)。测试覆盖桌面客户端包、ERP 助手入口、返回后续开和书签校验、索引呈现，以及切换两个站点时各自的索引。冒烟在仓库外安装 TGZ，以确定性模型检查真实 DSH、Chromium、IPC、审批和本地知识，不调用在线模型或 ERP。构建清理 `dist`，发布包排除测试夹具和用户私有数据。
 
 浏览器变更补充相关的有界面测试：
 
