@@ -21,11 +21,11 @@ test('runtime enforces the Node 24 and 26 minimum patches and accepts later stab
     assert.doesNotThrow(() => assertRuntime({ node: version }), version)
   }
 })
-test('runtime admits the exact RC5 Desktop pair', () => {
-  assert.doesNotThrow(() => assertRuntime({ node: '24.21.0', electron: '44.7.0' }))
+test('runtime enforces the 24.22.3 floor under Electron without legacy exemptions', () => {
+  assert.doesNotThrow(() => assertRuntime({ node: '24.22.3', electron: '44.11.5' }))
   assert.throws(() => assertRuntime({ node: '24.21.0' }), /Found 24\.21\.0\./)
-  assert.throws(() => assertRuntime({ node: '24.21.0', electron: '44.7.1' }), /Found 24\.21\.0 \(Electron 44\.7\.1\)/)
-  assert.throws(() => assertRuntime({ node: '24.20.0', electron: '44.7.0' }), /Found 24\.20\.0 \(Electron 44\.7\.0\)/)
+  assert.throws(() => assertRuntime({ node: '24.21.0', electron: '44.7.0' }), /Found 24\.21\.0 \(Electron 44\.7\.0\)/)
+  assert.throws(() => assertRuntime({ node: '24.22.2', electron: '44.11.5' }), /Found 24\.22\.2 \(Electron 44\.11\.5\)/)
 })
 test('IPC rejects unexpected shapes, protocol versions and operation names', () => {
   for (const message of [{ v: 2, kind: 'ready' }, { v: 1, kind: 'ready', token: 'private' }, null]) assert.throws(() => parseResponse(message))

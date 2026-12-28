@@ -13,7 +13,7 @@ pnpm run verify
 pnpm pack
 ```
 
-`verify` runs documentation checks, Oxlint formatting (`fmt:check`), type-aware Oxlint (`lint`), separate TypeScript checks for the host and client, `publint` package export hygiene, Vitest, and artifact smoke. Use `pnpm test -- tests/<name>.test.mjs` to select a suite. [Repository conventions](https://github.com/GuoMonth/dsh-erp/blob/main/AGENTS.md) cover TypeScript and tests. Tests cover the desktop client bundle, the ERP 助手 entry, resume and bookmark validation, index presentation, and separate indexes when two sites are switched. Smoke installs a tarball outside the repository and exercises real DSH, Chromium, IPC, approvals and local knowledge with a deterministic model. It does not call a live model or ERP. The build cleans `dist`; packages exclude fixtures and private user data.
+`verify` runs documentation checks, Oxlint formatting (`fmt:check`), type-aware Oxlint (`lint`), separate TypeScript 7.1.2 checks for the host and client, single-root `tsdown@0.23.13` host and client bundling, `publint` package export hygiene, Vitest, and artifact smoke. Use `pnpm test -- tests/<name>.test.mjs` to select a suite. [Repository conventions](https://github.com/GuoMonth/dsh-erp/blob/main/AGENTS.md) cover TypeScript and tests. Tests cover the desktop client bundle, the ERP 助手 entry, resume and bookmark validation, index presentation, and separate indexes when two sites are switched. Smoke installs a tarball outside the repository and exercises real DSH, Chromium, IPC, approvals and local knowledge with a deterministic model. It does not call a live model or ERP. The build cleans `dist`; packages exclude fixtures and private user data.
 
 For browser changes, run the affected headful tests:
 

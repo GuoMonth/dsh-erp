@@ -1,8 +1,6 @@
 export const DSH_TARGET = '0.4.0-rc.1'
 
 export function assertRuntime({ node: version, electron }: { node: string; electron?: string } = process.versions): void {
-  // DSH RC5 Desktop pins Electron 44.7.0, which embeds Node 24.21.0.
-  if (electron === '44.7.0' && version === '24.21.0') return
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version)
   if (match) {
     const major = Number(match[1])

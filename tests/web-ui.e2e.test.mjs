@@ -70,20 +70,40 @@ async function shot(page, name) {
   await page.screenshot({ path: join(shots, name), fullPage: true }).catch(() => {})
 }
 
-async function dismiss(page) {
-  for (let i = 0; i < 6; i += 1) {
-    const result = await page.evaluate(() => {
-      const roots = [...document.querySelectorAll('[role="presentation"], [role="dialog"]')]
-      if (!roots.length) return { open: false }
-      const buttons = roots.flatMap(root => [...root.querySelectorAll('button')])
-      const labels = buttons.map(el => (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim())
-      const button = buttons.find(el => /^(Continue|继续|Close|关闭|Get started|开始设置)$/i.test((el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim()))
-      if (button) button.click()
-      return { open: true, clicked: Boolean(button), labels }
-    })
-    if (!result.open || !result.clicked) return
-    await page.waitForTimeout(400)
+const DISMISS_BUTTON = /^(Continue|继续|Configure later|稍后配置|Close|关闭|Get started|开始设置)$/i
+
+// DSH first-run onboarding mounts sequential blocking modals asynchronously (WelcomeNotice -> DeepSeek/account onboarding).
+// Wait for each dialog to finish its RPC transition and unmount its backdrop mask before interacting with the page.
+async function dismiss(page, { waitFirstMs = 0, waitNextMs = 0 } = {}) {
+  const dialogs = page.locator('[role="dialog"][aria-modal="true"]')
+  for (let step = 0; step < 6; step += 1) {
+    const modal = dialogs.last()
+    const waitMs = step === 0 ? waitFirstMs : waitNextMs
+    if (waitMs > 0) {
+      const appeared = await modal.waitFor({ state: 'visible', timeout: waitMs }).then(() => true, () => false)
+      if (!appeared) break
+    } else if (!(await modal.isVisible().catch(() => false))) {
+      break
+    }
+    const label = await modal.getAttribute('aria-label').catch(() => null)
+    const button = modal.getByRole('button', { name: DISMISS_BUTTON }).first()
+    if (!(await button.isVisible().catch(() => false))) break
+    await button.click()
+    await page.waitForFunction(
+      previousLabel => {
+        const openDialogs = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        if (openDialogs.length === 0) return true
+        return previousLabel !== null && !openDialogs.some(el => el.getAttribute('aria-label') === previousLabel)
+      },
+      label,
+      { timeout: 15_000 },
+    )
   }
+  await page.waitForFunction(
+    () => document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0
+      && document.getElementById('root')?.inert !== true,
+    { timeout: 5_000 },
+  ).catch(() => {})
 }
 
 async function openGuide(page) {
@@ -206,7 +226,7 @@ test.for([
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     await page.getByText(/Adapt ERP|ERP 助手/).first().waitFor({ timeout: 30_000 })
-    await dismiss(page)
+    await dismiss(page, { waitFirstMs: 5_000, waitNextMs: 3_000 })
     const suite = `${fixture.origin}/suite/`
     const office = `${fixture.origin}/office/`
     if (!preview) {
@@ -215,6 +235,7 @@ test.for([
       await openGuide(page)
       await guide.getByRole('alert').waitFor()
       assert.equal(await guide.locator('form').count(), 0)
+      await dismiss(page)
       await guide.getByRole('button', { name: /^(Retry|重试)$/ }).click()
     }
     await openGuide(page)

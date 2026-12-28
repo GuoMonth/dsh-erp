@@ -81,7 +81,8 @@
   },
   "scripts": {
     "docs:check": "node scripts/check-docs.mjs",
-    "build": "node scripts/build.mjs",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "pnpm run clean && tsc -b tsconfig.host.json --emitDeclarationOnly --force && tsdown --config-loader native",
     "fmt": "oxlint --config .oxlintrc.format.json --fix src",
     "fmt:check": "oxlint --config .oxlintrc.format.json --deny-warnings src",
     "lint": "oxlint src",
@@ -140,12 +141,12 @@
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "24.13.4",
     "@types/react": "~19.3.2",
-    "esbuild": "0.28.2",
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "7.0.2001",
     "pnpm": "11.28.5",
     "publint": "0.3.24",
-    "typescript": "6.0.3",
+    "tsdown": "0.23.13",
+    "typescript": "7.1.2",
     "vitest": "4.1.11"
   },
   "dependencies": {
