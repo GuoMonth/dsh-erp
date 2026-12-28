@@ -2,8 +2,10 @@
 
 ## 0.1.8
 
-- Allow the exact Electron 44.7.0 and Node.js 24.21.0 runtime bundled with DSH RC5 Desktop. Standalone Node.js retains its existing minimum versions.
-- Start the ERP background process in Node mode when DSH runs under Electron.
+- Align with DeepSeek Harness `0.4.0-rc.1`, Cordis `4.3.0`, and Schemastery `3.21.0`.
+- Set `browserMode: 'native'` as the explicit default using official DSH Browser Use, and streamline ERP onboarding, approvals, and evidence presentation.
+- Support Node.js `^24.22.3 || >=26.13.1` and the Electron `44.11.5` runtime bundled with DSH `0.4.0-rc.1` Desktop, and start the ERP background process in Node mode when DSH runs under Electron.
+- Upgrade the engineering stack to TypeScript `7.1.2`, single-root `tsdown@0.23.13`, `pnpm@11.28.5`, `publint`, and `lefthook`, and make Web UI E2E modal handling deterministic.
 
 ## 0.1.7
 
