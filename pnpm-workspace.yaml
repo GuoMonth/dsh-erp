@@ -13,6 +13,8 @@ allowBuilds:
   esbuild: false
   # Native FFI library used by DSH JSONL durability and process helpers.
   koffi: true
+  # Installs the platform-specific lefthook binary for local Git hooks.
+  lefthook: true
   # Persistent PTY backend used by DSH local terminal/subprocess plugins.
   node-pty: true
   # Pulled in transitively by optional LLM SDKs; its postinstall script is not needed.

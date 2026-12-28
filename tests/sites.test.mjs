@@ -187,3 +187,39 @@ test('the package has a desktop client entry and no Deskwork or password field',
   assert.doesNotMatch(source, /type:"password"|type: "password"|type=\"password\"/)
   assert.doesNotMatch(source, /deskwork/i)
 })
+
+test('native browserMode is the explicit default and omits managed browser runtime/tools', async t => {
+  const root = directory(t)
+  assert.equal(plugin.Config({}).browserMode, 'native')
+  const nativeFixture = {
+    ...plugin,
+    async apply(ctx, config) {
+      await ctx.plugin(inner => {
+        inner.provide('browserUse', { providerName: 'playwright-mcp' })
+      })
+      await plugin.apply(ctx, config)
+    },
+  }
+  const nativeHost = await mount(nativeFixture, undefined, { browserMode: undefined, dataDir: root, system: { url: 'https://a.example/app/' } })
+  t.onTestFinished(() => nativeHost.dispose())
+  assert.equal(nativeHost.ctx.erp.browserMode, 'native')
+  assert.equal(nativeHost.ctx.erp.diagnostics().browserMode, 'native')
+  assert.equal(nativeHost.ctx.erp.browser, undefined)
+  assert.ok(nativeHost.ctx.tools.get('erp_native_status'))
+  assert.equal(nativeHost.ctx.tools.get('erp_browser_open'), undefined)
+  assert.equal(nativeHost.ctx.tools.get('erp_connect'), undefined)
+  const nativeStatus = await nativeHost.run('erp_system_status')
+  assert.equal(nativeStatus.isError, false)
+  assert.equal(nativeStatus.value.interaction, 'dsh-native')
+
+  const managedHost = await mount(plugin, undefined, { browserMode: 'managed', dataDir: root, system: { url: 'https://a.example/app/' } })
+  t.onTestFinished(() => managedHost.dispose())
+  assert.equal(managedHost.ctx.erp.browserMode, 'managed')
+  assert.ok(managedHost.ctx.erp.browser)
+  assert.ok(managedHost.ctx.tools.get('erp_browser_open'))
+  assert.ok(managedHost.ctx.tools.get('erp_connect'))
+  assert.equal(managedHost.ctx.tools.get('erp_native_status'), undefined)
+  const managedStatus = await managedHost.run('erp_system_status')
+  assert.equal(managedStatus.isError, false)
+  assert.equal(managedStatus.value.interaction, 'erp-managed')
+})

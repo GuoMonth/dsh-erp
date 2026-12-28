@@ -28,7 +28,21 @@ export type { Observation } from './storage/contract.js'
 
 export const name = 'dsh-erp'
 export const inject = ['tools', 'llm']
-export interface Config { system?: SystemConfig; sites?: SystemConfig[]; dataDir?: string; browserHeadless?: boolean; browserResourcesDir?: string; browserSandbox?: boolean; browserReadPolicyFile?: string; browserMode?: 'managed' | 'native'; browserExecutablePath?: string; browserEndpoint?: string; computerUse?: boolean }
+export type BrowserMode = 'native' | 'managed'
+export interface Config {
+  system?: SystemConfig
+  sites?: SystemConfig[]
+  dataDir?: string
+  browserMode?: BrowserMode
+  browserHeadless?: boolean
+  browserExecutablePath?: string
+  browserEndpoint?: string
+  computerUse?: boolean
+  /** Fallback/test-only options for `browserMode: 'managed'`. */
+  browserResourcesDir?: string
+  browserSandbox?: boolean
+  browserReadPolicyFile?: string
+}
 const systemConfig = z.object({ url: z.string().required().description('ERP bookmark URL. A deep link is normalized to the site entry.'),
   baseUrl: z.string().description('Optional stable application root ending in /. Derived from the bookmark when omitted. Not shown on the desktop form.'),
   name: z.string().description('Optional display name. Defaults to the host name.'),
@@ -39,10 +53,16 @@ const systemConfig = z.object({ url: z.string().required().description('ERP book
 delete systemConfig.meta.default
 export const Config: z<Config> = z.object({
   system: systemConfig, sites: z.array(systemConfig),
-  dataDir: z.string(), browserReadPolicyFile: z.string(), browserHeadless: z.boolean().default(false),
-  browserResourcesDir: z.string(), browserSandbox: z.boolean().default(true),
-  browserMode: z.union(['managed', 'native']), browserExecutablePath: z.string(),
-  browserEndpoint: z.string(), computerUse: z.boolean().default(false),
+  dataDir: z.string(),
+  browserMode: z.union(['native', 'managed']).default('native')
+    .description('Primary mode uses official DSH Browser Use (native). managed is an explicit fallback/test-only local Playwright runtime.'),
+  browserHeadless: z.boolean().default(false),
+  browserExecutablePath: z.string(),
+  browserEndpoint: z.string(),
+  computerUse: z.boolean().default(false),
+  browserResourcesDir: z.string().description('Fallback/test-only (browserMode: managed).'),
+  browserSandbox: z.boolean().default(true).description('Fallback/test-only (browserMode: managed).'),
+  browserReadPolicyFile: z.string().description('Fallback/test-only (browserMode: managed).'),
 })
 
 declare module '@deepseek-ai/cordis' {
@@ -50,10 +70,11 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export class ErpRuntime extends Service {
+  readonly browserMode: BrowserMode
   readonly catalog: SiteCatalog
   readonly worker: WorkerClient
   readonly storage: RoutedStorage
-  readonly browser: BrowserRuntime
+  readonly browser: BrowserRuntime | undefined
   readonly system: SystemProfile | undefined
   readonly lifetime = new AbortController()
   private events: RuntimeEvent[] = []
@@ -65,30 +86,40 @@ export class ErpRuntime extends Service {
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'erp')
+    this.browserMode = config.browserMode === 'managed' ? 'managed' : 'native'
     this.catalog = new SiteCatalog(config.dataDir, {
       ...(config.system ? { system: config.system } : {}),
       ...(config.sites ? { sites: config.sites } : {}),
     })
     this.storage = new RoutedStorage(this.catalog)
     this.system = this.catalog.sole()?.profile
+    const managedOptions = this.browserMode === 'managed'
+      ? {
+        browserDirectory: this.storage.directory,
+        browserHeadless: config.browserHeadless ?? false,
+        browserSandbox: config.browserSandbox ?? true,
+        ...(config.browserReadPolicyFile ? { browserReadPolicyFile: config.browserReadPolicyFile } : {}),
+        ...(config.browserResourcesDir ? { browserResourcesDir: config.browserResourcesDir } : {}),
+      }
+      : {}
     this.worker = new WorkerClient({
-      browserDirectory: this.storage.directory,
-      browserHeadless: config.browserHeadless ?? false,
-      browserSandbox: config.browserSandbox ?? true,
-      ...(config.browserReadPolicyFile ? { browserReadPolicyFile: config.browserReadPolicyFile } : {}),
-      ...(config.browserResourcesDir ? { browserResourcesDir: config.browserResourcesDir } : {}), onEvent: (event) => {
+      ...managedOptions,
+      onEvent: (event) => {
         this.events.push(event)
         if (this.events.length > 100) this.events.shift()
-      } })
-    this.browser = new BrowserRuntime(
-      this.worker, this.storage as unknown as StorageClient, this.lifetime.signal,
-      this.system ? systemBrowserInput(this.system) : undefined,
-    )
+      },
+    })
+    this.browser = this.browserMode === 'managed'
+      ? new BrowserRuntime(
+        this.worker, this.storage as unknown as StorageClient, this.lifetime.signal,
+        this.system ? systemBrowserInput(this.system) : undefined,
+      )
+      : undefined
     ctx.effect(() => () => this.stop())
   }
 
   diagnostics() {
-    return { dsh: DSH_TARGET, modelCalls: this.modelCalls, modelDurationMs: this.modelDurationMs,
+    return { dsh: DSH_TARGET, browserMode: this.browserMode, modelCalls: this.modelCalls, modelDurationMs: this.modelDurationMs,
       inputTokens: this.inputTokens, outputTokens: this.outputTokens,
       events: this.events.map(event => ({ ...event })) }
   }
@@ -133,16 +164,18 @@ export class ErpRuntime extends Service {
 
   private async stop(): Promise<void> {
     this.lifetime.abort()
-    await this.browser.drain()
+    await this.browser?.drain()
     await Promise.all([this.worker.dispose(), this.storage.dispose(), ...[...this.modelTasks].map(task => task.catch(() => {}))])
   }
 }
 
 export async function apply(ctx: Context, config: Config = {}): Promise<void> {
-  if (config.browserMode === 'managed') { applyEngine(ctx, config); return }
-  applyEngine(ctx, Object.assign({}, config, { browserMode: 'native' as const }))
-  const { loadNativeProviders } = await import('./native-providers.js')
-  await loadNativeProviders(ctx, config)
+  const browserMode: BrowserMode = config.browserMode === 'managed' ? 'managed' : 'native'
+  applyEngine(ctx, Object.assign({}, config, { browserMode }))
+  if (browserMode === 'native') {
+    const { loadNativeProviders } = await import('./native-providers.js')
+    await loadNativeProviders(ctx, config)
+  }
 }
 
 function applyEngine(ctx: Context, config: Config): void {
@@ -155,8 +188,9 @@ function applyEngine(ctx: Context, config: Config): void {
     if (!site) throw new Error('ERP_UNKNOWN_SITE')
     return site
   }
+  const nativeBrowser = runtime.browserMode === 'native'
   registerErpChannel(ctx, runtime.catalog, {
-    nativeBrowser: config.browserMode === 'native',
+    nativeBrowser,
     exportPack: async (id) => {
       const site = siteById(id)
       const pack = await exportSharePack(runtime.catalog.client(id), site.profile.scope, {
@@ -173,10 +207,10 @@ function applyEngine(ctx: Context, config: Config): void {
   ctx.on('tools/execute', (exec, next) => bindToolExecution(exec, () => next()))
   const openui = () => openUiHost(ctx)
   const render = (title: string, lines: string[]) => (_args: unknown, value: unknown) => markdown(title, lines, value, openui())
-  const takeObservation = config.browserMode === 'native'
+  const takeObservation = nativeBrowser
     ? registerNativeLearning(ctx, storage, agent => runtime.catalog.associated(sessionHint({ agent }))?.profile)
     : undefined
-  if (config.browserMode !== 'native') registerBrowserTools(ctx, runtime.browser)
+  if (runtime.browser) registerBrowserTools(ctx, runtime.browser)
   registerErpCommands(ctx, runtime.catalog, takeObservation)
   registerKnowledgeTools(ctx, storage, () => runtime.catalog.statusSite(sessionHint()))
   registerLearningTools(ctx, storage)
@@ -190,7 +224,7 @@ function applyEngine(ctx: Context, config: Config): void {
     execute: (_args, exec) => {
       if (exec.signal.aborted) return Promise.reject(exec.signal.reason instanceof Error ? exec.signal.reason : new Error('Aborted'))
       const site = runtime.catalog.statusSite(sessionHint(exec))
-      const interaction = config.browserMode === 'native' ? 'dsh-native' : 'erp-managed'
+      const interaction = nativeBrowser ? 'dsh-native' : 'erp-managed'
       if (!site) return Promise.resolve(runtime.catalog.list().length
         ? { state: 'select-site', directory: runtime.catalog.root, interaction,
           sites: runtime.catalog.listPublic().map(item => ({ id: item.id, name: item.name })),
@@ -198,7 +232,7 @@ function applyEngine(ctx: Context, config: Config): void {
         : { state: 'unconfigured', directory: runtime.catalog.root, interaction,
           next: 'Add a site in ERP 助手 with its URL, or set system.url in the erp row. No password is stored. Legacy local knowledge remains accessible by its original scope until a site is bound.' })
       return Promise.resolve({ state: 'configured', ...site.profile, catalogId: site.id, workspaceDir: site.workspaceDir, knowledgeAvailableWithoutLogin: true, interaction,
-        next: config.browserMode === 'native'
+        next: nativeBrowser
           ? 'Stay on this site. The bookmark is the entry URL. The user signs in manually in the browser operated by Browser Use. Check erp_native_status for this conversation’s tool availability. Native operations require approval. erp_explore starts the controller-owned depth-3 walk and pauses when the logged-in page is not visible. erp_index_read is the default read after a level summary. erp_knowledge_record is a local revision. Another ERP site is another conversation. The primary share is erp_share_export.'
           : 'Stay on this site and use the returned scope. The bookmark is the entry URL. The user signs in manually; do not ask for a password or an account label. For fresh browser evidence call erp_connect, wait for manual login, then request erp_browser_resume and erp_browser_snapshot. erp_explore starts a depth-3 frontier and pauses on a login page. Opening a page uses erp_browser_action with effect navigate and needs approval. effect mutate is an ERP write. Another ERP site is another conversation.' })
     },

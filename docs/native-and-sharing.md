@@ -15,7 +15,7 @@
 
 ERP 浏览器快照支持官方 Playwright MCP 和 Chrome DevTools MCP。Stagehand 和其他未适配的提供方可按 DSH 自身规则运行，`browserSnapshotTool` 显示为 `null`，ERP 探索会提示当前提供方缺少快照工具。Playwright 保留上游工具名称与参数，点击工具使用 `target`。结束 Playwright 附加会话会释放连接，保留外部浏览器。
 
-默认 Playwright MCP 会在活跃 DSH 会话的各回合复用登录。新会话或运行时重建后可能需要重新登录。需要保留有效登录时，可用 `browserEndpoint` 连接一个由用户保持运行的专用 Chromium。若宿主已配置 Browser Use，连接方式由该提供方决定。RC5 的 `attach` 每次只允许一个活跃会话。释放原会话后，再创建或重新激活会话来获取连接。
+默认 Playwright MCP 会在活跃 DSH 会话的各回合复用登录。新会话或运行时重建后可能需要重新登录。需要保留有效登录时，可用 `browserEndpoint` 连接一个由用户保持运行的专用 Chromium。若宿主已配置 Browser Use，连接方式由该提供方决定。DSH Browser Use 的 `attach` 每次只允许一个活跃会话。释放原会话后，再创建或重新激活会话来获取连接。
 
 ERP 为已关联站点会话内的 Playwright MCP、Chrome DevTools MCP、Stagehand 和 Cua Driver Native 工具调用加上逐次确认。其他会话沿用宿主的审批策略。宿主拒绝或取消时，ERP 保留该结果。打开页面与 ERP 写入都需要确认，本地知识修订只写本地索引。ERP 在证据入库时校验浏览器 URL。截图和工具结果沿用 DSH 附件处理，可能包含私人信息。
 

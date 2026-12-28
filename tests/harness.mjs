@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { chromium } from 'playwright'
 import { Context } from '@deepseek-ai/cordis'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools from '@deepseek-ai/dsh-tools'
@@ -37,6 +36,7 @@ export class ProbeAdapter extends LlmAdapter {
   }
 }
 export async function mount(plugin, adapter = new ProbeAdapter(), config = {}) {
+  // Non-Playwright unit tests use managed fallback mode unless testing native Browser Use explicitly.
   if (!Object.hasOwn(config, 'browserMode')) config = { ...config, browserMode: 'managed' }
   const ctx = new Context()
   const fibers = []
@@ -66,6 +66,7 @@ export async function mount(plugin, adapter = new ProbeAdapter(), config = {}) {
   } catch (error) { for (const f of fibers.reverse()) await f.dispose(); throw error }
 }
 export async function exercise(plugin) {
+  const { chromium } = await import('playwright')
   const root = await mkdtemp(join(tmpdir(), 'erp-plugin-'))
   const host = await mount(plugin, undefined, { system: { url: 'https://example.invalid/erp/', account: 'reader' }, dataDir: join(root, 'data'), browserHeadless: true, browserSandbox: false,
     browserResourcesDir: dirname(dirname(dirname(chromium.executablePath()))) })

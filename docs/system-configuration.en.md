@@ -42,4 +42,4 @@ Each site keeps its own workspace folder, its own conversation, and its own SQLi
 
 The default [native mode](native-and-sharing.en.md) reuses the host browser provider or loads official Playwright MCP. `browserExecutablePath` selects an installed Chromium; `browserEndpoint` attaches to an existing browser. `computerUse: true` enables the official native Cua Driver.
 
-For the separate [managed browser](adaptive-learning.en.md), set `browserMode: managed`. Its tools and element references differ from native mode. Reviewed read routes stay off unless configured; see the [read contract](controlled-read-navigation.en.md). Local storage, migration and backup are covered in [storage](storage.en.md).
+The explicit fallback/test-only [managed browser](adaptive-learning.en.md) stays off unless `browserMode: managed` is set. Its tools and element references differ from native mode. Reviewed read routes stay off unless configured; see the [read contract](controlled-read-navigation.en.md). Local storage, migration and backup are covered in [storage](storage.en.md).
