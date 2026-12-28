@@ -89,10 +89,12 @@
     "typecheck": "tsc -b --noEmit",
     "publint": "pnpm run build && node scripts/publint.mjs",
     "test": "pnpm run build && vitest run",
+    "test:fast": "pnpm run build && vitest run tests/bookmark-pack.test.mjs tests/browser-resources.test.mjs tests/client-bundle.test.mjs tests/exploration.test.mjs tests/favicon.test.mjs tests/knowledge.test.mjs tests/release.test.mjs tests/sharing.test.mjs tests/sites.test.mjs tests/storage.test.mjs tests/worker.test.mjs",
     "smoke": "pnpm run build && node scripts/artifact-smoke.mjs",
     "pack:check": "pnpm run publint",
     "verify": "pnpm run docs:check && pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run publint && pnpm test && pnpm run smoke",
-    "prepack": "pnpm run build"
+    "prepack": "pnpm run build",
+    "prepare": "node scripts/install-lefthook.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "4.3.0",
@@ -141,6 +143,7 @@
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "24.13.4",
     "@types/react": "~19.3.2",
+    "lefthook": "2.1.12",
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "7.0.2001",
     "pnpm": "11.28.5",

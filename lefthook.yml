@@ -1,0 +1,33 @@
+# Git hooks (lefthook). Keep local checkpoints fast; full Chromium E2E and
+# real DSH CLI smoke run locally via `pnpm run verify`.
+# Install: `node scripts/install-lefthook.mjs` (runs automatically via prepare).
+
+pre-commit:
+  jobs:
+    - name: whitespace (staged)
+      run: git diff --cached --check
+
+    - name: format (staged)
+      glob: '{src/*.{ts,tsx},src/**/*.{ts,tsx}}'
+      run: pnpm exec oxlint --config .oxlintrc.format.json --deny-warnings --no-error-on-unmatched-pattern {staged_files}
+
+    - name: lint (staged)
+      glob: '{src/*.{ts,tsx},src/**/*.{ts,tsx}}'
+      run: pnpm exec oxlint --no-error-on-unmatched-pattern {staged_files}
+
+pre-push:
+  jobs:
+    - name: docs check
+      run: pnpm run docs:check
+
+    - name: format check
+      run: pnpm run fmt:check
+
+    - name: lint
+      run: pnpm run lint
+
+    - name: typecheck
+      run: pnpm run typecheck
+
+    - name: fast tests
+      run: pnpm run test:fast
